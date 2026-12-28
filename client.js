@@ -573,6 +573,8 @@ function photo(p) {
 }
 function quantity(p, i) {
   const n = s.cart[p.id] || 0;
+  // Même bouton que « Ajouter » (mêmes règles de forme via data-action), seulement grisé et désactivé.
+  if (!n && epuise(p)) return `<div class="quantity inactif"><button disabled data-action="add:${i}" aria-label="${t("Épuisé", "Sold out")} · ${label(p.nom)} · ${label(p.detail)}">+ <span>${t("Ajouter", "Add")}</span></button></div>`;
   return `<div class="quantity ${n ? "selected" : ""}${n && p.id === popId ? (n === 1 ? " pop premier" : " pop") : ""}">${n ? `<button aria-label="${t("Retirer", "Remove")} ${label(p.nom)} · ${label(p.detail)}" data-action="minus:${i}" ${n === 1 && page === "cart" ? "disabled" : ""}>${n === 1 && page !== "cart" ? icon("trash") : "−"}</button><span>${n}</span>` : ""}<button aria-label="${t("Ajouter", "Add")} ${label(p.nom)} · ${label(p.detail)}" data-action="add:${i}">+${n ? "" : " <span>" + t("Ajouter", "Add") + "</span>"}</button></div>`;
 }
 const heart = (p, i) =>
@@ -603,6 +605,14 @@ const poidsPastille = (p) => {
   const c = contenance(p); return c ? `<span class="poidsPastille">${c.n} ${c.u}</span>` : "";
 };
 // Économie écrite en vert à côté du prix (promotion ou pack moins cher que ses produits).
+// Stock (décisions du fondateur, 28/12/2026) : « En stock » sous le prix d'un produit seul, une seule pastille
+// (un pack ou une promotion garde « Économie ») ; le nombre seulement à 5 ou moins (« En stock : 3 ») ;
+// « Épuisé » à 0 pour tous. Le serveur plafonne « disponible » à 6 : au-delà, pas de nombre (il serait faux).
+// Seulement si le serveur envoie « disponible » : jamais de promesse sans donnée réelle.
+const epuise = (p) => p.disponible === 0;
+const stockCarte = (p) => !Number.isInteger(p.disponible) ? ""
+  : epuise(p) ? `<small class="stockCarte epuise">${t("Épuisé", "Sold out")}</small>`
+  : economie(p) ? "" : `<small class="stockCarte enStock">${t("En stock", "In stock")}${p.disponible <= 5 ? t("\u00a0: ", ": ") + p.disponible : ""}</small>`;
 const economieCarte = (p) => !economie(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
 // Prix au kilo ou au litre : le client compare les formats d'un coup d'œil.
 // Prix au kilo retiré des cartes et des fiches (décision du fondateur, 27/12/2026). « Meilleur prix au kg » reste sur le choix du format.
@@ -761,9 +771,9 @@ function cards() {
       .slice(0, home ? 4 : rows.length)
       .map(
         ({ p, i, options }) =>
-          `<article class="pick${options.length > 1 ? " adjustable" : ""}${s.cart[p.id] || options.some((o) => s.cart[o.p.id]) ? " dansPanier" : ""}">
+          `<article class="pick${options.length > 1 ? " adjustable" : ""}${s.cart[p.id] || options.some((o) => s.cart[o.p.id]) ? " dansPanier" : ""}${epuise(p) ? " epuise" : ""}">
             <button class="product" data-action="detail:${i}">${photo(p)}${poidsPastille(p)}
-            <span class="pickInfo"><span>${label(p.nom)}</span>${cardDetail(p)}${prixCarte(p)}${economieCarte(p)}</span></button>
+            <span class="pickInfo"><span>${label(p.nom)}</span>${cardDetail(p)}${prixCarte(p)}${economieCarte(p)}${stockCarte(p)}</span></button>
             <div class="pickActions">${heart(p,i)}${quantity(p,i)}</div>
             ${formatPicker(p,options)}
           </article>`,
@@ -2522,6 +2532,8 @@ async function action(id, d = {}) {
     case "minus":
       if (cmd === "add" && s.cart[p.id] >= 20)
         throw Error(t("Maximum 20 par article.", "Maximum 20 per item."));
+      if (cmd === "add" && Number.isInteger(p.disponible) && (s.cart[p.id] || 0) >= p.disponible)
+        throw Error(p.disponible ? t("Quantité maximale disponible atteinte.", "Maximum available quantity reached.") : t("Ce produit est épuisé.", "This item is sold out."));
       if (page === "cart" && cmd === "minus" && s.cart[p.id] === 1)
         return action("removeItem:" + i);
       const totalAvant = money(total()), nAvant = Object.values(s.cart).reduce((a, q) => a + q, 0);
@@ -3469,6 +3481,8 @@ async function loadCatalogue() {
         ...p.fiche,
         id: p.id,
         amount_cents: p.amount_cents,
+        // Stock vendable plafonné à 6 par le serveur (« disponible ») ; absent = rien d'affiché.
+        ...(Number.isInteger(p.disponible) && p.disponible >= 0 ? { disponible: p.disponible } : {}),
         images: catalog.find((c) => c.id === p.id)?.images,
       }))
       .sort((a,b)=>(rank.get(a.id) ?? Infinity)-(rank.get(b.id) ?? Infinity)));
