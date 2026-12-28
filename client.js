@@ -608,14 +608,14 @@ const poidsPastille = (p) => {
 };
 // Économie écrite en vert à côté du prix (promotion ou pack moins cher que ses produits).
 // Stock (décisions du fondateur, 28/12/2026) : « En stock » sous le prix d'un produit seul, une seule pastille
-// (un pack ou une promotion garde « Économie ») ; le nombre seulement à 5 ou moins (« En stock : 3 ») ;
+// (un pack ou une promotion garde « Économie ») ; le nombre seulement à 3 ou moins (« En stock : 2 ») ;
 // « Épuisé » à 0 pour tous. Le serveur plafonne « disponible » à 6 : au-delà, pas de nombre (il serait faux).
 // Seulement si le serveur envoie « disponible » : jamais de promesse sans donnée réelle.
 const epuise = (p) => p.disponible === 0;
 const stockCarte = (p) => !Number.isInteger(p.disponible) ? ""
   : epuise(p) ? `<small class="stockCarte epuise">${t("Épuisé", "Sold out")}</small>`
-  : economie(p) ? "" : `<small class="stockCarte enStock">${t("En stock", "In stock")}${p.disponible <= 5 ? t("\u00a0: ", ": ") + p.disponible : ""}</small>`;
-const economieCarte = (p) => !economie(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
+  : economie(p) ? "" : `<small class="stockCarte enStock">${t("En stock", "In stock")}${p.disponible <= 3 ? t("\u00a0: ", ": ") + p.disponible : ""}</small>`;
+const economieCarte = (p) => !economie(p) || epuise(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
 // Prix au kilo ou au litre : le client compare les formats d'un coup d'œil.
 // Prix au kilo retiré des cartes et des fiches (décision du fondateur, 27/12/2026). « Meilleur prix au kg » reste sur le choix du format.
 function cardDetail(p) {
@@ -767,6 +767,8 @@ function cards() {
       featured.includes(p.id) ? featured.indexOf(p.id) : featured.length;
     rows.sort((a, b) => rank(a.p) - rank(b.p));
   }
+  // Ce qu'on peut acheter d'abord, les produits épuisés ensuite (ordre conservé dans chaque groupe).
+  rows.sort((a, b) => epuise(a.p) - epuise(b.p));
   return (
     (home ? '<div class="selection">' : '<div class="selection catalogList">') +
     groupOffers(rows, chosenFormats)
@@ -3056,7 +3058,7 @@ async function action(id, d = {}) {
     case "repeat":
     case "again": {
       const source = cmd === "repeat" ? s.orders[i] : o;
-      const basket = restore(cmd === "restore" ? savedCart : source.items, products);
+      const basket = restore(cmd === "restore" ? savedCart : source.items, products.filter((p) => !epuise(p)));
       if (!basket) throw Error(t("Article indisponible.", "Item unavailable."));
       if (confirmReplace()) {
         if (cmd !== "restore" && source.person) {
@@ -3477,19 +3479,21 @@ async function loadCatalogue() {
     const r = await request("catalogue");
     catalogueDays = availableDays(r.dates);
     const rank = new Map(catalog.map((p,i)=>[p.id,i]));
+    // Une offre indisponible reste visible, affichée « Épuisé » (décision du 28/12/2026 : « Oui, affiche-les »),
+    // seulement si elle a un vrai prix et sa fiche ; sinon elle reste masquée comme avant.
     products = avecDemandes(r.offres
-      .filter((p) => p.available && p.iso === "USD")
+      .filter((p) => p.iso === "USD" && p.fiche && Number.isSafeInteger(p.amount_cents) && p.amount_cents > 0)
       .map((p) => ({
         ...p.fiche,
         id: p.id,
         amount_cents: p.amount_cents,
-        // Stock vendable plafonné à 6 par le serveur (« disponible ») ; absent = rien d'affiché.
-        ...(Number.isInteger(p.disponible) && p.disponible >= 0 ? { disponible: p.disponible } : {}),
+        // Stock vendable plafonné à 6 par le serveur (« disponible ») ; absent = rien d'affiché ; indisponible = 0.
+        ...(!p.available ? { disponible: 0 } : Number.isInteger(p.disponible) && p.disponible >= 0 ? { disponible: p.disponible } : {}),
         images: catalog.find((c) => c.id === p.id)?.images,
       }))
       .sort((a,b)=>(rank.get(a.id) ?? Infinity)-(rank.get(b.id) ?? Infinity)));
     zones = r.zones.filter((z) => z.available);
-    const missing = Object.keys(s.cart).filter(id=>!products.some(p=>p.id===id));
+    const missing = Object.keys(s.cart).filter(id=>!products.some(p=>p.id===id && !epuise(p)));
     if (missing.length) {
       for (const id of missing) delete s.cart[id];
       notice(t("Quelques articles ne sont plus disponibles : nous les avons retirés du panier.","Some items are no longer available, so we removed them from your cart."), "info");
