@@ -1840,7 +1840,7 @@ function paiementCarte(o) {
         <div><span>${t("Livraison à la porte, à Mamou", "Door delivery in Mamou")}</span><span>${frais == null ? t("Incluse", "Included") : frais ? money(frais, o.currency || "USD") : t("Offerte", "Free")}</span></div>
         <div class="recapTotal"><span>${t("Total", "Total")}</span><strong>${amount(o)}</strong></div>
       </div>
-      <p class="moyens">${icon("card")}${t("Carte bancaire · Visa, Mastercard", "Card · Visa, Mastercard")}</p>
+      <div class="moyens"><span>${t("Cartes acceptées", "Cards accepted")}</span><span class="cartes" role="img" aria-label="Visa, Mastercard, American Express">${["visa", "mastercard", "amex"].map((c) => `<img src="carte-${c}.svg" alt="" width="38" height="24" decoding="async">`).join("")}</span></div>
       ${api
         ? `<form data-action="stripe"><button class="wide" aria-describedby="paiementNote">${t("Payer ", "Pay ") + amount(o)}</button></form>` +
           `<small class="paiementNote" id="paiementNote">${t(`Vous passez sur la page de paiement sécurisée de Stripe, puis vous revenez sur ${MARQUE}. ${MARQUE} ne voit jamais le numéro de votre carte.`, `You go to Stripe’s secure payment page, then come back to ${MARQUE}. ${MARQUE} never sees your card number.`)}</small>`

@@ -1,4 +1,5 @@
 import { natif } from "./natif.js";
+import { insecable } from "./formats.js";
 // Retour au nom DEBZ (27/12/2026) : ce que le téléphone gardait sous « dokkal… » passe sous « debz… »,
 // une seule fois et avant tout le reste, pour que personne ne perde son panier ni ses réglages.
 for (const memoire of [globalThis.localStorage, globalThis.sessionStorage]) {
@@ -19,14 +20,14 @@ const params = new URLSearchParams(location.search);
 const insecables = (racine) => {
   const parcours = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
   for (let n; (n = parcours.nextNode());) {
-    if (!n.data.includes("-") || n.parentElement?.closest("script,style,textarea,code,[contenteditable]")) continue;
-    const texte = n.data.replace(/(?<=\S)-(?=\S)/g, "\u2011");
+    if (!/[-\s]/.test(n.data) || n.parentElement?.closest("script,style,textarea,code,[contenteditable]")) continue;
+    const texte = insecable(n.data);
     if (texte !== n.data) n.data = texte;
   }
 };
 new MutationObserver((changements) => {
   for (const c of changements) {
-    if (c.type === "characterData") { if (c.target.data.includes("-")) insecables(c.target.parentElement || document.body); }
+    if (c.type === "characterData") { if (/[-\s]/.test(c.target.data)) insecables(c.target.parentElement || document.body); }
     else for (const ajout of c.addedNodes) if (ajout.nodeType === 1 || ajout.nodeType === 3) insecables(ajout.nodeType === 1 ? ajout : ajout.parentElement || document.body);
   }
 }).observe(document.body, { childList: true, subtree: true, characterData: true });

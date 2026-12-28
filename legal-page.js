@@ -1,6 +1,7 @@
 import { MARQUE } from "./marque.js";
 // Page publique des pages légales (legal.html) : conditions, remboursement, confidentialité, contact.
 import { DOCUMENTS, texteLegal, lienLegal } from "./legal.js";
+import { insecable } from "./formats.js";
 const q = new URLSearchParams(location.search);
 const lang = q.get("lang") === "en" ? "en" : "fr";
 const autre = lang === "en" ? "fr" : "en";
@@ -29,5 +30,5 @@ document.querySelector(".decouvrir a").textContent = lang === "en" ? `Discover $
 document.querySelector("footer").textContent = lang === "en" ? `${MARQUE} · Groceries delivered in Mamou, Guinea` : `${MARQUE} · Courses livrées à Mamou, en Guinée`;
 // Pas de mot coupé en fin de ligne (28/12/2026), comme dans l'application : traits d'union insécables à l'affichage.
 for (const parcours = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), _ of [0]) {
-  for (let n; (n = parcours.nextNode());) if (n.data.includes("-")) n.data = n.data.replace(/(?<=\S)-(?=\S)/g, "\u2011");
+  for (let n; (n = parcours.nextNode());) n.data = insecable(n.data);
 }

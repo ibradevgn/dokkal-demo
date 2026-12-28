@@ -646,8 +646,9 @@ main .recap > div { display:flex; justify-content:space-between; gap:10px; font-
 main .recap > div > :last-child { flex:none; white-space:nowrap; text-align:right }
 main .recap .recapTotal { padding-top:8px; border-top:1px solid #E6DDEB; font-weight:700 }
 main .recap .recapTotal strong { font-family:var(--display); font-size:20px; color:#58226E }
-main .paiementCarte .moyens { margin:0; display:flex; align-items:center; gap:8px; font-size:13.5px; color:#615B64 }
-main .paiementCarte .moyens svg { width:20px; height:20px; color:#58226E }
+main .paiementCarte .moyens { margin:0; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13.5px; color:#615B64 }
+main .paiementCarte .moyens .cartes { display:flex; gap:6px; flex:none }
+main .paiementCarte .moyens .cartes img { display:block; width:38px; height:24px }
 main .paiementCarte .demoNote, main .paiementCarte .paiementNote { font-size:12px; color:#6E6774 }
 main .paiementCarte .paiementNote { display:block; margin-top:10px; line-height:1.45; font-size:max(13px, .8125rem); color:#615B64 }
 main .ensuite { margin:16px 0 0; padding:14px; border-radius:18px; background:#F5EDFA }
@@ -1465,6 +1466,8 @@ main .parrain button.copier { min-height:44px }
 main:not([data-page="driver"]) label.check { display:grid !important; grid-template-columns:22px 1fr; align-items:start; gap:10px; min-height:44px; padding:10px 0; font-weight:600; line-height:1.4 }
 main:not([data-page="driver"]) label.check input[type="checkbox"] { width:22px; height:22px; margin:0; position:static }
 main:not([data-page="driver"]) label.check > span { display:block }
+/* Le message d'erreur d'une case à cocher passe sous le texte, pas dans la colonne étroite de la case. */
+main:not([data-page="driver"]) label.check > .fieldError { grid-column:2; margin:-4px 0 0 }
 /* Bulle WhatsApp : à gauche sur les listes de produits, pour ne plus cacher « + Ajouter » */
 main.chatDock:is([data-page="shop"], [data-page="products"]) ~ .chatBubble { right:auto; left:calc((100% - min(100%, var(--shell))) / 2 + 16px) }
 main.chatDock:is([data-page="shop"], [data-page="products"]) ~ .chatBubble[data-hint]::before { right:auto; left:calc(100% + 8px) }

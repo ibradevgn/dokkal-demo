@@ -32,3 +32,13 @@ export function chooseOffer(choices, id) {
   for (const [key] of byId.get(id) || []) choices.delete(key);
   choices.add(id);
 }
+
+// Typographie à l'affichage (28/12/2026) : rien ne se sépare en fin de ligne là où un lecteur attend un bloc.
+// Trait d'union insécable (« pouvons‑nous »), nombre collé à son unité (« 10 kg », « 49 $ »),
+// ponctuation haute collée au mot (« Aminata ! », « Et ensuite ? », « « Démo » »).
+const UNITES = "kg|g|L|l|ml|cl|km|m|h|min|s|\\$|€|%|GNF|USD|EUR|sacs?|bidons?|articles?|produits?";
+export const insecable = (texte) => String(texte)
+  .replace(/(?<=\S)-(?=\S)/g, "\u2011")
+  .replace(new RegExp(`(?<=\\d) (?=(?:${UNITES})(?![\\p{L}\\d]))`, "gu"), "\u00a0")
+  .replace(/(?<=\S) (?=[!?:;»])/g, "\u00a0")
+  .replace(/(?<=«) (?=\S)/g, "\u00a0");
