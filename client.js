@@ -132,10 +132,24 @@ let token = "",
   attempt = "",
   savedCart,
   device = uuid();
+let repriseInitiale = { oui: false, enregistrer: false };
 if(resumeLogin) {
+  // Panier gardé dans le brouillon de connexion : il revient après un rechargement (mode réel, onglet seulement, 15 min).
+  const panier = resume.reprise?.panier;
+  if(!Object.keys(s.cart).length && panier && typeof panier==="object")
+    for(const [id,q] of Object.entries(panier)) if(/^[a-z0-9-]{1,60}$/.test(id) && Number.isInteger(q) && q>0 && q<=20) s.cart[id]=q;
   destination=resume.destination==="address" && Object.keys(s.cart).length?"address":resume.destination==="account"?"account":"shop";
   entryOrigin=destination==="address"?"cart":destination==="account"?"account":"intro";
   mode=resume.mode==="returning"?"returning":"new";
+  // Reprendre la commande après la connexion, même si la page a été rechargée.
+  if(destination==="address" && resume.reprise?.proche && typeof resume.reprise.proche==="object") {
+    address=resume.reprise.proche; repriseInitiale = { oui: true, enregistrer: !!resume.reprise.enregistrer };
+  }
+  // Revenir directement sur la saisie du code déjà envoyé (encore valable), sans en redemander un.
+  const c=resume.code;
+  if(c && typeof c.contact==="string" && Number.isFinite(c.envoye) && clockState(c.envoye).left>0) {
+    contact=c.contact; codeAddress=c.contact; sentAt=c.envoye; page="code";
+  }
 }
 const t = (fr, en) => (s.lang === "en" ? en : fr);
 // Offres trouvées des demandes de produit (une fois `t` prêt).
@@ -456,7 +470,7 @@ const annonceAjout = document.createElement("div");
 annonceAjout.className = "srOnly";
 annonceAjout.setAttribute("role", "status");
 document.body.append(annonceAjout);
-let bienvenue = "", signalerOuvert = "", rebond = false, dernierAjout = null, popId = null, reprendreDevis = false, enregistrerProche = false;
+let bienvenue = "", signalerOuvert = "", rebond = false, dernierAjout = null, popId = null, reprendreDevis = repriseInitiale.oui, enregistrerProche = repriseInitiale.enregistrer;
 function annoncerAjout(p) {
   // « Ajouté au panier : … » plutôt que « … ajouté » : pas de faute d'accord selon le produit.
   annonceAjout.textContent = "";
@@ -2078,9 +2092,18 @@ function lancerVol(v) {
 function renderInterne(y = 0) {
   if (photoVue && (page !== "order" || s.orders[index]?.number !== photoVue.numero)) oublierPhoto();
   if (reprendreDevis && page === "address" && (api ? token : s.profile)) {
+    // Après la connexion, la commande continue : « Vérifier et payer », sans repasser par le formulaire déjà rempli.
+    // Le formulaire ne réapparaît que si le récapitulatif ne peut pas être préparé (avec le message d'erreur).
     reprendreDevis = false;
     const d = { ...address, surprise: address.surprise ? "on" : "", save: enregistrerProche ? "on" : "" };
-    setTimeout(() => run(() => action("estimate", d)).then(() => { if (bienvenue) { notice(bienvenue); bienvenue = ""; } }), 0);
+    main.dataset.page = "address"; main.className = "";
+    main.innerHTML = `<section class="repriseCommande" role="status" aria-live="polite"><span class="repriseRond" aria-hidden="true"></span><h1>${t("Vous êtes connecté", "You’re signed in")}</h1><p>${t("Nous préparons votre récapitulatif…", "Preparing your summary…")}</p></section>`;
+    setTimeout(() => run(() => action("estimate", d)).then(() => {
+      // Échec (créneau complet, produit épuisé…) : le formulaire revient, rempli, sous le message d'erreur.
+      if (main.querySelector(".repriseCommande")) render();
+      if (bienvenue) { notice(bienvenue); bienvenue = ""; }
+    }), 0);
+    return;
   }
   remember();
   document.documentElement.lang = s.lang;
@@ -2093,7 +2116,11 @@ function renderInterne(y = 0) {
     main.innerHTML=`<div class="entryWrap"><div id="network" role="status"></div>${entryView({page,api,t,contact,lang:s.lang,iso:s.iso,mode,provider,name:s.profile,destination,terms,pays:s.pays})}</div>`;
     if(api) connectionStatus();
     if(page==="register") registrationFields();
-    if(page==="code" || page==="register") registration.save({...registration.read(),pending:true,mode,destination});
+    // Le téléphone recharge souvent la page quand le client va lire son code dans sa boîte e-mail (28/12/2026) :
+    // on garde, dans cet onglet et 15 min au plus, la commande à reprendre et le code en cours.
+    if(page==="code" || page==="register") registration.save({...registration.read(),pending:true,mode,destination,
+      ...(reprendreDevis ? { reprise: { proche: address, enregistrer: enregistrerProche, panier: s.cart } } : {}),
+      ...(page==="code" && codeAddress ? { code: { contact: codeAddress, envoye: sentAt } } : {})});
     if(page==="login" && registration.read().pending)main.querySelector("form").insertAdjacentHTML("beforebegin", '<div class="entryHint">'+t("Pour reprendre, vérifiez à nouveau votre adresse.","Verify your email again to continue.")+"</div>");
     if(page==="code") countdown();
     typographie(main);
