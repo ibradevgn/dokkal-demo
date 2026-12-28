@@ -27,3 +27,7 @@ if (history.length > 1) {
 document.getElementById("contenu").innerHTML = `<h1>${DOCUMENTS[doc].titre[lang]}</h1>` + texteLegal(doc, lang);
 document.querySelector(".decouvrir a").textContent = lang === "en" ? `Discover ${MARQUE}` : `Découvrir ${MARQUE}`;
 document.querySelector("footer").textContent = lang === "en" ? `${MARQUE} · Groceries delivered in Mamou, Guinea` : `${MARQUE} · Courses livrées à Mamou, en Guinée`;
+// Pas de mot coupé en fin de ligne (28/12/2026), comme dans l'application : traits d'union insécables à l'affichage.
+for (const parcours = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), _ of [0]) {
+  for (let n; (n = parcours.nextNode());) if (n.data.includes("-")) n.data = n.data.replace(/(?<=\S)-(?=\S)/g, "\u2011");
+}

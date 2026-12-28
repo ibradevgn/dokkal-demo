@@ -33,7 +33,47 @@ export function devisDemo(a) {
 }
 // Montants en centièmes, comme le reste de l'application ; en GNF, arrondis aux 1 000 GNF.
 const conv = (cents, iso) => iso === "GNF" ? Math.round(cents / 100 * taux.USD / 1000) * 1000 * 100 : cents;
-export const totalDevis = (a, iso) => a.devis.lignes.reduce((n, [, v]) => n + conv(v, iso), 0);
+// Une ligne de devis : [clé, cents USD] en démo ; [clé, cents USD, centièmes GNF] quand le serveur fixe le prix.
+const montantLigne = ([, usd, gnf], iso) => iso === "GNF" ? (Number.isFinite(gnf) ? gnf : conv(usd, iso)) : usd;
+export const totalDevis = (a, iso) => a.devis.totaux?.[iso] ?? a.devis.lignes.reduce((n, l) => n + montantLigne(l, iso), 0);
+
+// --- Branchement sur le serveur (contrat « Des États-Unis » v2, CONTRAT_FRONT_BACK.md) ---
+export const NUMERO_US = /^(?:DEBZ|DOK)-US-\d{4,}$/;
+const STATUTS_US = ["preparation", "devis", "refuse", "expire", "whatsapp", ...ETAPES];
+// Achat renvoyé par le serveur → forme utilisée par les écrans (miniature en data:, dates, devis figé).
+export function normaliserAchatUS(x = {}) {
+  const d = x.devis;
+  const devis = d && Array.isArray(d.lignes) ? {
+    lignes: d.lignes.filter((l) => Array.isArray(l) && typeof l[0] === "string" && Number.isFinite(l[1])),
+    totaux: { USD: d.total_usd_cents, GNF: d.total_gnf_centiemes },
+    expire: Date.parse(d.expire) || Date.now(),
+    moyens: Array.isArray(d.moyens) ? d.moyens.filter((m) => ["carte", "om"].includes(m)) : ["carte"],
+  } : null;
+  const photo = typeof x.miniature === "string" && x.miniature.startsWith("data:image/") ? x.miniature : "";
+  return { id: String(x.id ?? ""), numero: String(x.numero ?? ""), quoi: String(x.quoi ?? ""), lien: String(x.lien ?? ""),
+    ville: VILLES_US.includes(x.ville) ? x.ville : "Conakry", quantite: Math.max(1, Math.min(5, Number(x.quantite) || 1)),
+    statut: STATUTS_US.includes(x.statut) ? x.statut : "preparation", moyen: x.moyen || null, photo, vocal: !!x.vocal,
+    cree_le: x.cree_le || "", dates: x.dates && typeof x.dates === "object" ? x.dates : {},
+    code: x.statut === "livraison" && /^\d{4,6}$/.test(x.code || "") ? x.code : "", devis, serveur: true };
+}
+// Retour de Stripe : ?achatUS=retour|annule&numero=DEBZ-US-…
+export function retourStripeUS(recherche = "") {
+  const q = new URLSearchParams(recherche);
+  const etat = q.get("achatUS"), numero = q.get("numero") || "";
+  return ["retour", "annule"].includes(etat) && NUMERO_US.test(numero) ? { etat, numero } : null;
+}
+// Session gardée le temps du passage par Stripe, comme pour les courses (même clé, un passage à la fois).
+const DUREE_PASSAGE_US_MS = 45 * 60 * 1000;
+export function preparerPassageUS({ refresh, contact, numero, lang }, maintenant = Date.now()) {
+  if (!refresh || !NUMERO_US.test(numero || "")) return "";
+  return JSON.stringify({ refresh, contact, numero, lang, fin: maintenant + DUREE_PASSAGE_US_MS });
+}
+export function lirePassageUS(texte, numero, maintenant = Date.now()) {
+  try {
+    const p = JSON.parse(texte || "");
+    return typeof p?.refresh === "string" && p.refresh && p.numero === numero && Number.isFinite(p.fin) && p.fin >= maintenant ? p : null;
+  } catch { return null; }
+}
 
 export function nouvelAchat(d, b, uuid, photo = b.photo || "") {
   return { id: uuid().slice(0, 8), numero: "DEBZ-US-" + String(Math.floor(1000 + Math.random() * 9000)),
@@ -138,7 +178,7 @@ export function listeUS(ctx, achats) {
 
 // 3. Le devis : le total d'abord, dans la monnaie du client, puis le détail.
 export function devisUS(ctx, a) {
-  const { t, e, b, heading, money, icon, consent, iso } = ctx;
+  const { t, e, b, heading, money, icon, consent, iso, api = false } = ctx;
   const devise = iso === "GNF" ? "GNF" : "USD", autre = devise === "GNF" ? "USD" : "GNF";
   const noms = { produit: t("Prix de l’article, taxe américaine comprise", "Item price, US tax included"), transport: t("Avion jusqu’à Conakry et assurance", "Flight to Conakry and insurance"),
     douane: t("Douane à Conakry", "Conakry customs"), livraison: t("Livraison à ", "Delivery to ") + e(a.ville), service: t("Service DEBZ", "DEBZ service") };
@@ -149,16 +189,18 @@ export function devisUS(ctx, a) {
     iphone && t("<strong>iPhone américain :</strong> il marche seulement avec une eSIM (pas de puce). Demandez à Orange ou MTN si votre ligne peut passer en eSIM.", "<strong>US iPhone:</strong> it works only with an eSIM (no SIM card). Ask Orange or MTN whether your line can move to eSIM."),
     iphone && t("<strong>Garantie Apple :</strong> pas de réparateur agréé en Guinée.", "<strong>Apple warranty:</strong> no authorised repairer in Guinea."),
   ].filter(Boolean);
+  const permis = a.devis.moyens || ["carte", "om"];
   const moyens = [["om", `<span class="omLogo" aria-hidden="true">OM</span>`, "Orange Money", money(totalDevis(a, "GNF"), "GNF")],
     ["carte", icon("card"), t("Carte bancaire", "Bank card"), money(totalDevis(a, "USD"), "USD")]];
   if (devise === "USD") moyens.reverse();
+  const offerts = moyens.filter(([v]) => permis.includes(v));
   return heading(t("Votre prix", "Your price"), "usaListe") +
     `<article class="demandeCarte usaDevis">
       <div class="usaTete">${vignette(a, e)}<div><h2>${e(titre(t, a))}${a.quantite > 1 ? " · ×" + a.quantite : ""}</h2><small>${e(a.numero)}</small></div></div>
       <div class="usaTotal"><small>${t("Total, tout compris", "Total, all included")}</small><strong>${money(totalDevis(a, devise), devise)}</strong>
         <span>${t("Soit ", "That is ")}${money(totalDevis(a, autre), autre)} · 1 $ = ${taux.USD.toLocaleString("fr-FR")} GNF</span></div>
       <details class="usaDetail" open><summary>${t("Ce que comprend ce prix", "What this price includes")}</summary>
-        <dl class="usaLignes">${a.devis.lignes.map(([k, v]) => `<dt>${noms[k]}</dt><dd>${money(conv(v, devise), devise)}</dd>`).join("")}</dl></details>
+        <dl class="usaLignes">${a.devis.lignes.map((l) => `<dt>${noms[l[0]] || e(l[0])}</dt><dd>${money(montantLigne(l, devise), devise)}</dd>`).join("")}</dl></details>
     </article>
     <ul class="usaInfos">
       <li>${icon("clock")}<span>${t("Prix garanti jusqu’au ", "Price held until ")}<strong>${quand}</strong></span></li>
@@ -168,18 +210,18 @@ export function devisUS(ctx, a) {
     ${alertes.length ? `<div class="usaAlerte" role="note">${alertes.map((x) => `<p>${x}</p>`).join("")}</div>` : ""}
     <form data-action="usaAccepter:${a.id}" class="usaPaiement">
       <fieldset><legend>${t("Comment payez-vous ?", "How will you pay?")}</legend>
-        ${moyens.map(([v, logo, nom, montant], i) => `<label class="usaMoyen"><input type="radio" name="moyen" value="${v}" ${i ? "" : "checked"}>${logo}<span>${nom}<small>${montant}</small></span></label>`).join("")}
+        ${offerts.map(([v, logo, nom, montant], i) => `<label class="usaMoyen"><input type="radio" name="moyen" value="${v}" ${i ? "" : "checked"}>${logo}<span>${nom}<small>${montant}</small></span></label>`).join("")}
       </fieldset>
       ${consent(t("J’ai compris : une fois l’article acheté, je ne peux plus annuler.", "I understand: once the item is bought, I can no longer cancel."))}
       <button class="wide">${t("Accepter et payer", "Accept and pay")}</button>
     </form>
     ${b("usaRefuser:" + a.id, t("Non merci, refuser ce prix", "No thanks, decline this price"), "link usaRefus")}
-    <small class="demoNote">${t("Démo : montants d’exemple, aucun paiement réel.", "Demo: sample amounts, no real payment.")}</small>`;
+    ${api ? "" : `<small class="demoNote">${t("Démo : montants d’exemple, aucun paiement réel.", "Demo: sample amounts, no real payment.")}</small>`}`;
 }
 
 // 4. Paiement Orange Money (démo), même principe que pour les courses.
 export function paiementOMUS(ctx, a, numero) {
-  const { t, e, b, heading, money } = ctx;
+  const { t, e, b, heading, money, api = false } = ctx;
   const montant = money(totalDevis(a, "GNF"), "GNF");
   if (numero)
     return heading(t("Validez sur votre téléphone", "Confirm on your phone"), "usaListe") +
@@ -187,13 +229,14 @@ export function paiementOMUS(ctx, a, numero) {
         <p>${t(`Une demande de paiement de <strong>${montant}</strong> a été envoyée au <strong>+224 ${e(numero)}</strong>.`, `A payment request for <strong>${montant}</strong> was sent to <strong>+224 ${e(numero)}</strong>.`)}</p>
         <ol class="omEtapes"><li>${t("Regardez votre téléphone", "Check your phone")}</li><li>${t("Tapez votre code secret Orange Money", "Enter your Orange Money PIN")}</li><li>${t("L’achat passe à « Payé » tout seul", "The purchase switches to “Paid” by itself")}</li></ol>
         <small>${t("DEBZ ne voit jamais votre code secret.", "DEBZ never sees your PIN.")}</small>
-        ${b("usaOMValide:" + a.id, t("Démo · Simuler la validation", "Demo · Simulate confirmation"), "wide")}
+        ${api ? b("usaActualiser:" + a.id, t("J’ai validé · voir mon achat", "I confirmed · see my purchase"), "wide")
+          : b("usaOMValide:" + a.id, t("Démo · Simuler la validation", "Demo · Simulate confirmation"), "wide")}
       </article>`;
   return heading(t("Payer avec Orange Money", "Pay with Orange Money"), "usaListe") +
     `<article class="omCarte"><span class="omLogo" aria-hidden="true">OM</span>
       <small>${t("Total à payer, livraison comprise", "Total due, delivery included")}</small><h2>${montant}</h2>
       <form data-action="usaOM:${a.id}"><label>${t("Numéro Orange Money", "Orange Money number")}<span class="guineaPhone"><span>+224</span><input required name="om" type="tel" inputmode="numeric" placeholder="620 00 00 00" pattern="6[0-9]{8}" autocomplete="tel-national"></span></label><button class="wide">${t("Payer maintenant", "Pay now")}</button></form>
-      <small>${t("Démo : aucun paiement réel.", "Demo: no real payment.")}</small>
+      ${api ? "" : `<small>${t("Démo : aucun paiement réel.", "Demo: no real payment.")}</small>`}
     </article>`;
 }
 
@@ -226,7 +269,7 @@ const CONFETTIS = [[-150,-70,"#58226E"],[-128,-118,"#6FD9B4"],[-104,-46,"#E3A500
   [-52,-60,"#58226E"],[-38,-124,"#6FD9B4"],[-24,-88,"#E3A500"],[-14,-150,"#58226E"],[-4,-54,"#6FD9B4"],[6,-112,"#E3A500"],[12,-80,"#58226E"],
   [-170,-108,"#E3A500"],[-116,-82,"#58226E"],[-84,-34,"#6FD9B4"],[-30,-40,"#E3A500"],[-140,-150,"#6FD9B4"]];
 export function suiviUS(ctx, a, tous = [a]) {
-  const { t, e, b, heading, icon } = ctx;
+  const { t, e, b, heading, icon, api = false } = ctx;
   const rang = ETAPES.indexOf(a.statut), fini = a.statut === "livre";
   // Premier achat des États-Unis livré à ce client : un message à part.
   const premier = fini && !tous.some((x) => x !== a && x.statut === "livre" && Date.parse(x.dates?.livre || 0) <= Date.parse(a.dates?.livre || 0));
@@ -277,11 +320,11 @@ export function suiviUS(ctx, a, tous = [a]) {
       ${trajet}
     </article>
     ${aFaire}
-    <details class="usaEtapes"><summary>${t("Toutes les étapes", "All steps")} <small>${fini ? ETAPES.length : rang} ${t("sur", "of")} ${ETAPES.length} ${t("terminées", "done")}</small></summary>
+    <details class="usaEtapes"><summary>${t("Toutes les étapes", "All steps")} <small>${t("étape", "step")} ${fini ? ETAPES.length : rang + 1} ${t("sur", "of")} ${ETAPES.length}</small></summary>
       <ol class="orderSteps pictos usaSuivi">${etapes}</ol></details>
     ${fini ? b("usa", icon("camera") + t("Commander un autre article", "Order another item"), "wide usaAutre") : ""}
     ${b("aideContact", icon("help") + t("Une question ? Écrivez-nous", "A question? Message us"), "wide soft usaAutre")}
-    ${fini ? "" : b("usaSimEtape:" + a.id, t("Démo · Passer à l’étape suivante", "Demo · Go to the next step"), "link")}`;
+    ${fini || api ? "" : b("usaSimEtape:" + a.id, t("Démo · Passer à l’étape suivante", "Demo · Go to the next step"), "link")}`;
 }
 export const messageWhatsAppUS = (t, br) => {
   const q = Math.max(1, Number(br.quantite) || 1), lien = (br.lien || "").trim(), quoi = (br.quoi || "").trim();

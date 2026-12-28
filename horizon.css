@@ -340,8 +340,8 @@ main[data-view="route"]:has(.balance) .balance { padding-block:6px 12px }
 .rideWhatsApp { color:white; background:var(--brand); border-radius:24px; justify-content:center; font:600 15px/1.2 var(--display); text-decoration:none; min-height:46px; margin-top:12px; text-align:center; padding:7px 10px }
 .rideWhatsApp svg { flex:none }
 .resumeRide { justify-content:space-between; background:var(--deep); color:white; margin-bottom:10px }
-.resumeRide small { color:var(--accent); font-size:12px; overflow-wrap:anywhere }
-[data-view=help] .resumeRide h2 { margin:4px 0; overflow-wrap:anywhere }
+.resumeRide small { color:var(--accent); font-size:12px; overflow-wrap:break-word }
+[data-view=help] .resumeRide h2 { margin:4px 0; overflow-wrap:break-word }
 .resumeBtn { flex:0 0 41%; color:var(--brand); background:white; font:600 14px/1.2 var(--display); padding:8px; border-radius:16px }
 .helpTopics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
 .helpTopics button { display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center; min-height:74px; border:var(--help-border); border-radius:17px; background:white; color:var(--ink); font:600 14px/1.2 var(--display); padding:7px 3px }
@@ -391,7 +391,7 @@ html:has([data-view=route]) { overscroll-behavior-y:contain }
 @media(min-width:760px) { .historyTools { grid-area:1/2 } }
 
 .roundTop { justify-content:space-between; gap:8px }
-.roundTop > div:first-child { min-width:0; overflow-wrap:anywhere }
+.roundTop > div:first-child { min-width:0; overflow-wrap:break-word }
 .roundTop .dayRing { flex:0 0 72px; height:72px; position:relative; display:flex; align-items:center; justify-content:center; flex-direction:column; color:white }
 .dayRing svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); fill:none; stroke:#ffffff35; stroke-width:4 }
 .dayRing circle:last-child { stroke:var(--mint) }
@@ -1493,7 +1493,7 @@ main[data-page="shop"]:has(.welcome) .lookup .aideEntete { background:#ffffff1f;
 #preferences button.sheetFermer svg { width:20px; height:20px }
 #preferences legend, #preferences .sheetSection, #preferences .paysTitre { margin:0 0 7px; font:650 15px var(--display); color:#33223B }
 /* Noms de pays jamais coupés : ils passent sur deux lignes si besoin (320 px, anglais) */
-#preferences .paysTexte strong { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; hyphens:auto }
+#preferences .paysTexte strong { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; hyphens:manual }
 @media (max-width:359px) { #preferences .paysTexte strong { font-size:14px } }
 /* Commandes : le titre et le bouton « Aide » sur la même ligne */
 main .titreAide { display:flex; align-items:center; justify-content:space-between; gap:12px }
@@ -1576,7 +1576,7 @@ main[data-page="driver"] .mission .caution { color:#7A4E00; background:#FFF3D6; 
 /* Étapes de l'Aide : police et encre de l'application (au lieu de system-ui et d'un violet presque noir) */
 .helpAnswers .etapesAide li { font-family:var(--body); color:#241F26 }
 /* Affichage à 320 px (27/12/2026) */
-/* Barre de suivi : « Confirmée » ne se coupe plus en « Confirmé / e » (article { overflow-wrap:anywhere } de style.css) */
+/* Barre de suivi : « Confirmée » ne se coupe plus en « Confirmé / e » (article { overflow-wrap:break-word } de style.css) */
 main .miniEtapes li { overflow-wrap:normal }
 @media (max-width:359px){ main .miniEtapes li { font-size:11px } }
 /* Ligne Notifications du compte : le sous-titre suit le titre à gauche (au lieu de l'alignement à droite de .accountRow small) */
@@ -1812,3 +1812,45 @@ main .usaFete i:nth-child(3n) { border-radius:50% } main .usaFete i:nth-child(4n
 }
 main .usaSuiviCarte { position:relative }
 main .usaPiste { overflow:visible }
+
+/* Espace responsable « Des États-Unis » (maquette 28/12/2026) */
+main .respFiltres button b { margin-left:4px; min-width:20px; padding:0 6px; border-radius:999px; background:#EEE9F1; color:#4A3F50; font-size:12px; line-height:20px }
+main .respFiltres button[aria-pressed=true] b { background:#58226E; color:#fff }
+main .respCarte { display:grid; gap:10px; margin:0 0 12px; padding:14px; border-radius:18px; background:#fff; border:1px solid #E8E5E9 }
+main .respTete { display:grid; grid-template-columns:72px 1fr; gap:12px; align-items:start }
+main .respTete h2 { margin:0 0 2px; font:700 16px/1.3 var(--display); color:#241F26 }
+main .respTete small { display:block; color:#615B64; font-size:13px }
+main .respPhoto { width:72px; height:72px; border-radius:14px; object-fit:cover; display:grid; place-items:center; background:#F5EDFA; color:#58226E }
+main .respPhoto svg { width:26px; height:26px }
+main .respLien { display:inline-flex; align-items:center; min-height:36px; color:#58226E; font-weight:650; font-size:14px }
+main .respVocal { display:inline-flex !important; align-items:center; gap:4px; color:#006B57 !important; font-weight:600 }
+main .respVocal svg { width:15px; height:15px }
+main .respInfo { margin:0; font-size:14px; color:#4A444D }
+main .respCarte .wide { display:flex; justify-content:center; align-items:center; gap:6px } main .respCarte .wide svg { width:16px; height:16px }
+main .respPrix { display:grid; gap:10px }
+main .respChamp { display:grid !important; grid-template-columns:1fr 130px; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #F0ECF2 }
+main .respChamp > span:first-child { font-weight:650; font-size:15px; color:#241F26 }
+main .respChamp small { display:block; font-weight:500; font-size:12.5px; color:#615B64 }
+main .respDollar { position:relative; display:block }
+main .respDollar input { width:100%; box-sizing:border-box; min-height:44px; padding:0 28px 0 12px; text-align:right; font:700 16px var(--display); border-radius:12px; border:1px solid #D9CDE0 }
+main .respDollar .respDevise { position:absolute; right:12px; top:50%; translate:0 -50%; color:#615B64; font-weight:700; pointer-events:none }
+main .respChamp > input { min-height:44px; border-radius:12px; border:1px solid #D9CDE0; padding:0 12px; grid-column:1 / -1 }
+main .respFichier { grid-column:1 / -1; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px dashed #C8A3FF; background:#FBF7FE; color:#58226E }
+main .respFichier svg { width:22px; height:22px; flex:none }
+main .respTotal { display:grid; gap:2px; padding:14px; border-radius:16px; background:#F5EDFA }
+main .respTotal small { font-size:13px; font-weight:600; color:#615B64 }
+main .respTotal strong { font:800 24px/1.15 var(--display); color:#58226E; font-variant-numeric:tabular-nums }
+main .respTotal span { font-size:13px; color:#615B64 }
+main .respNote { display:flex; gap:8px; align-items:flex-start; margin:0; font-size:13px; line-height:1.45; color:#615B64 }
+main .respNote svg { width:16px; height:16px; flex:none; margin-top:2px; color:#58226E }
+main .respEtapes { list-style:none; display:flex; gap:4px; margin:0; padding:0 }
+main .respEtapes li { flex:1; height:6px; border-radius:3px; background:#EEE9F1 }
+main .respEtapes li.fait { background:#58226E } main .respEtapes li.prochaine { background:#C8A3FF }
+main .respProchaine { margin:0; display:grid; gap:2px } main .respProchaine small { color:#615B64; font-size:13px } main .respProchaine strong { font:800 20px/1.25 var(--display); color:#241F26 }
+main .demandeEtat.urgent { background:#FDE7EC; color:#AE294E }
+main .respEspace { color:#58226E }
+main .respDollar input { padding-right:30px !important }
+main .respChamp:has(> input, > .respFichier) > span:first-child { grid-column:1 / -1 }
+
+/* Pas de mot coupé (28/12/2026) : jamais de césure automatique ; un mot ne se coupe que s'il est plus long que toute la ligne. */
+html { hyphens:manual; -webkit-hyphens:manual }

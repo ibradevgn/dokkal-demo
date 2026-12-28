@@ -11,7 +11,8 @@ import { parrainage, prime, messageParrain } from "./famille.js";
 import { texteLegal, lienLegal, DOCUMENTS } from "./legal.js";
 import { modeApi, urlApi, uuid } from "./natif.js";
 import { photoJpeg } from "./photo.js";
-import { pageUS, listeUS, devisUS, paiementOMUS, suiviUS, devisDemo, nouvelAchat, etapeSuivante, payerUS, messageWhatsAppUS, miniature, serviceUSVisible } from "./achatUS.js";
+import { pageUS, listeUS, devisUS, paiementOMUS, suiviUS, devisDemo, nouvelAchat, etapeSuivante, payerUS, messageWhatsAppUS, miniature, serviceUSVisible, normaliserAchatUS, retourStripeUS, preparerPassageUS, lirePassageUS } from "./achatUS.js";
+import { adminUS, prixAdminUS, etapeAdminUS, calculerDevisUS, suggestionService, FILTRES_US } from "./responsableUS.js";
 import { pageStripe, retourStripe, preparerPassage, lirePassage, CLE_PASSAGE, suitePaiement, ATTENTE_MS, ATTENTE_MAX_MS } from "./paiement.js";
 import { estimer, remboursable, repartirPack } from "./remboursement.js";
 import { PAYS, drapeau, paysDe, devisePays, devinerPays, paysPourDevise } from "./pays.js";
@@ -55,6 +56,33 @@ const usaVisible = serviceUSVisible({ recherche: globalThis.location?.search || 
 let achatUS = "", omUS = "";
 const ctxUS = () => ({ t, e, money, heading, b, icon, consent, iso: s.iso, api });
 const achatCourant = () => s.achats.find((a) => a.id === achatUS);
+// Branchement serveur (contrat « Des États-Unis » v2) : GET /v1/achats-us répond 404/405 → repli WhatsApp ; sinon routes du serveur.
+let achatsServeur = null, achatsCharges = false, filtreUS = "chiffrer";
+// Prix saisi par le responsable : total recalculé à chaque frappe, service suggéré à 8 % tant qu'il n'est pas modifié à la main.
+function majTotalUS() {
+  const f = main.querySelector('form[data-action^="usaAdminEnvoyer"]');
+  if (!f) return;
+  const service = f.elements.service;
+  if (service && service.dataset.main !== "1") service.value = suggestionService(f.elements.produit.value.replace(",", ".")) || "";
+  const d = calculerDevisUS(Object.fromEntries(new FormData(f)));
+  f.querySelector("[data-total-gnf]").textContent = money(d.totaux.GNF, "GNF");
+  f.querySelector("[data-total-usd]").textContent = t("soit ", "that is ") + money(d.totaux.USD, "USD");
+}
+async function verifierAchatsUS() {
+  if (!api || achatsServeur === true) return;
+  try {
+    const r = await fetch(urlApi("achats-us"), { headers: token ? { Authorization: "Bearer " + token } : {}, signal: AbortSignal.timeout(8000) });
+    achatsServeur = r.status !== 404 && r.status !== 405 && r.status < 500;
+  } catch { achatsServeur = false; }
+}
+const achatsEnLigne = () => api && achatsServeur === true;
+async function chargerAchatsUS() {
+  const r = await request("achats-us");
+  s.achats = [...(r.achats || []).map(normaliserAchatUS), ...s.achats.filter((a) => a.statut === "whatsapp")];
+  achatsCharges = true;
+}
+const connexionPourUS = () => { entryOrigin = page === "login" ? "shop" : page; destination = "usaListe"; mode = "returning"; page = "login";
+  notice(t("Connectez-vous pour commander aux États-Unis et suivre vos achats.", "Sign in to order from the US and track your purchases."), "info"); };
 const brouillonUS = () => ({ quoi: "", lien: "", ville: "Conakry", quantite: 1, proche: "", vocal: null, vocalDuree: 0, photo: "" });
 const registration=accessDraft("debz.registration."+(api?"pilot":"demo"));
 const resume=registration.read();
@@ -75,6 +103,9 @@ if (!api && !s.profile && new URLSearchParams(location.search).has("bienvenue"))
 // Retour de la page Stripe : on lit l'adresse une fois, puis on la nettoie.
 const retourPaiement = api ? retourStripe(location.search) : null;
 if (retourPaiement) history.replaceState(null, "", location.pathname);
+// Retour de Stripe pour un achat des États-Unis (?achatUS=retour|annule&numero=DEBZ-US-…).
+const retourAchatUS = api ? retourStripeUS(location.search) : null;
+if (retourAchatUS) history.replaceState(null, "", location.pathname);
 // Sans retour de Stripe, la session gardée pour le passage ne sert plus : on l'efface tout de suite.
 else if (api) try { sessionStorage.removeItem(CLE_PASSAGE); } catch {}
 const resumeLogin=resume.pending && !s.profile;
@@ -1614,6 +1645,7 @@ function account() {
       row("favorites","heart",t("Mes favoris","Favorites"),count(s.fav.length,t("produit","product"),t("produits","products"))) +
       row("demandes","search",t("Mes demandes de produits","My product requests"),count(s.demandes.length,t("demande","request"),t("demandes","requests"))) +
       (usaVisible ? row("usaListe","globe",t("Mes achats des États-Unis","My US purchases"),count(s.achats.length,t("achat","purchase"),t("achats","purchases"))) : "") +
+      (usaVisible && !api ? row("usaAdmin","shield",t("Espace responsable · démo","Manager space · demo")) : "") +
       row("parrainage","gift",t("Inviter un ami","Invite a friend"),money(prime(s.iso)).replace(/,00(?=\D|$)/, "") + t(" offerts"," off")))}
     ${group(t("Préférences","Preferences"),
       (api && !token ? row("login","alerts","Notifications",t("Se connecter","Sign in")) :
@@ -1662,9 +1694,16 @@ const views = {
   },
   demande: demandePage,
   usa: () => pageUS({ ...ctxUS(), retour: s.achats.length ? "usaListe" : "shop" }, brouillon, enregistreur?.state === "recording"),
-  usaListe: () => listeUS(ctxUS(), s.achats),
+  usaListe: () => {
+    // Arrivée par la connexion : lire les achats sur le serveur une fois, puis réafficher.
+    if (achatsEnLigne() && token && !achatsCharges) queueMicrotask(() => run(async () => { await chargerAchatsUS(); if (page === "usaListe") render(); }));
+    return listeUS(ctxUS(), s.achats);
+  },
   usaDevis: () => devisUS(ctxUS(), achatCourant()),
   usaPaiement: () => paiementOMUS(ctxUS(), achatCourant(), omUS),
+  usaAdmin: () => adminUS(ctxUS(), s.achats, filtreUS),
+  usaAdminPrix: () => { queueMicrotask(majTotalUS); return prixAdminUS(ctxUS(), achatCourant()); },
+  usaAdminEtape: () => etapeAdminUS(ctxUS(), achatCourant()),
   usaSuivi: () => suiviUS(ctxUS(), achatCourant(), s.achats),
   demandes: demandesPage,
   signaler: signalerPage,
@@ -2058,6 +2097,8 @@ function renderInterne(y = 0) {
         ? "orders"
         : ["usaListe", "usaDevis", "usaPaiement", "usaSuivi"].includes(page)
           ? "shop"
+        : ["usaAdmin", "usaAdminPrix", "usaAdminEtape"].includes(page)
+          ? "account"
         : ["detail", "demande"].includes(page)
           ? "products"
           : ["choose","newRecipient","usa"].includes(page) ? "shop" : tabs[page]
@@ -2246,6 +2287,13 @@ async function action(id, d = {}) {
     case "usaListe":
     case "usaEntree":
       if (!usaVisible) break;
+      if (api) {
+        await verifierAchatsUS();
+        if (achatsEnLigne()) {
+          if (!token) { connexionPourUS(); break; }
+          if (cmd !== "usa") await chargerAchatsUS();
+        }
+      }
       if (cmd === "usaListe" || (cmd === "usaEntree" && s.achats.length)) { page = "usaListe"; break; }
       brouillon = brouillonUS(); page = "usa"; break;
     case "usaQte": garderBrouillon(); brouillon.quantite = Math.max(1, Math.min(5, (Number(brouillon.quantite) || 1) + Number(arg))); y = scrollY; break;
@@ -2253,7 +2301,18 @@ async function action(id, d = {}) {
     case "usaEnvoyer": {
       if (!(d.quoi || "").trim() && !(d.lien || "").trim() && !brouillon.photo && !brouillon.vocal)
         throw Error(t("Ajoutez une photo de l’article, ou dites-le au micro.", "Add a photo of the item, or say it out loud."));
-      // Mode réel : pas encore de route serveur, la demande part sur WhatsApp (aucun faux prix ni faux paiement).
+      // Mode réel avec le serveur : la demande, sa photo et son vocal partent sur /v1/achats-us.
+      if (achatsEnLigne()) {
+        if (!token) { garderBrouillon(); connexionPourUS(); break; }
+        const r = await request("achats-us", { photo: brouillon.photo || null, vocal: brouillon.vocal ? await lireDataUrl(brouillon.vocal) : null,
+          lien: (d.lien || "").trim(), quoi: (d.quoi || "").trim(), quantite: Math.max(1, Math.min(5, Number(d.quantite) || 1)), ville: d.ville, langue: s.lang });
+        s.achats.unshift(normaliserAchatUS(r.achat || r));
+        brouillon = brouillonUS();
+        notice(t("Demande envoyée. Votre prix arrive sous 24 h.", "Request sent. Your price arrives within 24 h."));
+        page = "usaListe";
+        break;
+      }
+      // Mode réel sans la route serveur : la demande part sur WhatsApp (aucun faux prix ni faux paiement).
       if (api) {
         garderBrouillon();
         window.open(`https://wa.me/${WHATSAPP_DEBZ}?text=${encodeURIComponent(messageWhatsAppUS(t, { ...brouillon, ...d }))}`, "_blank", "noopener");
@@ -2271,16 +2330,69 @@ async function action(id, d = {}) {
     }
     case "usaSimDevis": { const a = s.achats.find((x) => x.id === arg); if (a) { a.devis = devisDemo(a); a.statut = "devis"; } y = scrollY; break; }
     case "usaDevis": achatUS = arg; page = "usaDevis"; break;
-    case "usaRefuser": { const a = s.achats.find((x) => x.id === arg); if (a) a.statut = "refuse"; page = "usaListe"; break; }
+    case "usaRefuser": {
+      if (achatsEnLigne()) { const r = await request("achats-us/refuser", { id: arg }); const k = s.achats.findIndex((x) => x.id === arg); if (k >= 0) s.achats[k] = normaliserAchatUS(r.achat || r); page = "usaListe"; break; }
+      const a = s.achats.find((x) => x.id === arg); if (a) a.statut = "refuse"; page = "usaListe"; break;
+    }
     case "usaAccepter": {
       achatUS = arg; const a = achatCourant();
       if (!a) { page = "usaListe"; break; }
+      if (achatsEnLigne() && d.moyen !== "om") {
+        let r;
+        try { r = await request("achats-us/payer", { id: a.id, moyen: "carte", accord: true }); }
+        catch (err) {
+          if (err.status === 409) {
+            await chargerAchatsUS().catch(() => {});
+            page = "usaListe";
+            throw Error(err.code === "deja_paye" ? t("Cet achat est déjà payé. Merci !", "This purchase is already paid. Thank you!")
+              : t("Ce prix n’est plus valable. Demandez un nouveau prix depuis vos achats.", "This price is no longer valid. Ask for a new price from your purchases."));
+          }
+          if (err.status === 503) throw Error(t("Le paiement est momentanément indisponible. Réessayez dans quelques minutes.", "Payment is temporarily unavailable. Please try again in a few minutes."));
+          throw err;
+        }
+        const url = pageStripe(r?.url);
+        if (!url) throw Error(t("Le paiement n’a pas pu s’ouvrir. Réessayez dans un instant.", "Payment could not open. Please try again shortly."));
+        const passage = preparerPassageUS({ refresh, contact, numero: a.numero, lang: s.lang });
+        try { if (passage) sessionStorage.setItem(CLE_PASSAGE, passage); } catch {}
+        location.assign(url);
+        return;
+      }
       if (d.moyen === "carte") { payerUS(a, "carte"); notice(t("Paiement par carte confirmé.", "Card payment confirmed.")); page = "usaSuivi"; break; }
       omUS = ""; page = "usaPaiement"; break;
     }
-    case "usaOM": omUS = String(d.om || "").replace(/\D/g, "").slice(0, 9).replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4"); y = 0; break;
+    case "usaOM": {
+      const om = String(d.om || "").replace(/\D/g, "").slice(0, 9);
+      if (achatsEnLigne()) await request("achats-us/payer", { id: arg, moyen: "om", om, accord: true });
+      omUS = om.replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4"); y = 0; break;
+    }
+    case "usaAdmin": if (FILTRES_US.includes(arg)) filtreUS = arg; page = "usaAdmin"; break;
+    case "usaAdminPrix": achatUS = arg; page = "usaAdminPrix"; break;
+    case "usaAdminEtape": achatUS = arg; page = "usaAdminEtape"; break;
+    case "usaAdminEnvoyer": {
+      const a = s.achats.find((x) => x.id === arg);
+      const devis = calculerDevisUS(d);
+      if (!a || !devis.lignes[0][1]) throw Error(t("Indiquez au moins le prix de l’article.", "Enter at least the item price."));
+      a.devis = devis; a.statut = "devis";
+      notice(t("Prix envoyé au client. Il a 48 h pour payer.", "Price sent to the customer. They have 48 h to pay."));
+      filtreUS = "paiement"; page = "usaAdmin"; break;
+    }
+    case "usaAdminAvancer": {
+      const a = s.achats.find((x) => x.id === arg);
+      if (!a) { page = "usaAdmin"; break; }
+      etapeSuivante(a);
+      if (typeof d.preuve === "string" && d.preuve.trim()) (a.preuves ||= {})[a.statut] = d.preuve.trim().slice(0, 80);
+      notice(t("Étape validée : le client la voit dans son suivi.", "Step confirmed: the customer sees it in their tracking."));
+      filtreUS = a.statut === "livre" ? "termine" : "avancer"; page = "usaAdmin"; break;
+    }
+    case "usaActualiser": {
+      await chargerAchatsUS();
+      const a = s.achats.find((x) => x.id === arg);
+      if (a && !["preparation", "devis", "refuse", "expire", "whatsapp"].includes(a.statut)) { achatUS = arg; omUS = ""; page = "usaSuivi"; break; }
+      notice(t("Paiement pas encore reçu. Validez la demande sur votre téléphone, puis réessayez.", "Payment not received yet. Confirm the request on your phone, then try again."), "info");
+      y = scrollY; break;
+    }
     case "usaOMValide": { const a = achatCourant(); if (a) payerUS(a, "om"); omUS = ""; notice(t("Paiement Orange Money confirmé.", "Orange Money payment confirmed.")); page = "usaSuivi"; break; }
-    case "usaSuivi": achatUS = arg; page = "usaSuivi"; break;
+    case "usaSuivi": if (achatsEnLigne()) await chargerAchatsUS().catch(() => {}); achatUS = arg; page = "usaSuivi"; break;
     case "usaSimEtape": { const a = achatCourant(); if (a) etapeSuivante(a); y = scrollY; break; }
     case "demander":
       await verifierDemandes();
@@ -3212,7 +3324,10 @@ main.addEventListener("invalid", ev => {
     }
   });
 }, true);
-main.addEventListener("input", (ev) => { if (ev.target.name === "rbDetail" && signalBrouillon) signalBrouillon.detail = ev.target.value; });
+main.addEventListener("input", (ev) => {
+  if (ev.target.name === "rbDetail" && signalBrouillon) signalBrouillon.detail = ev.target.value;
+  if (ev.target.closest('form[data-action^="usaAdminEnvoyer"]')) { if (ev.target.name === "service") ev.target.dataset.main = "1"; majTotalUS(); }
+});
 main.addEventListener("change", (ev) => {
   if (ev.target.name === "rbPhoto" && ev.target.files?.[0] && signalBrouillon) { run(async () => { signalBrouillon.photo = await photoDemande(ev.target.files[0]); render(scrollY); }); return; }
   if (!["demandePhoto", "usaPhoto"].includes(ev.target.name) || !ev.target.files?.[0]) return;
@@ -3259,6 +3374,29 @@ main.oninput = (ev) => {
   main.querySelector("#results").innerHTML = cards();
   support.position();
 };
+// Retour de Stripe pour un achat des États-Unis : même principe que pour les courses (session gardée dans l'onglet).
+async function reprendreAchatUS({ etat, numero }) {
+  let passage = null;
+  try { passage = lirePassageUS(sessionStorage.getItem(CLE_PASSAGE), numero); sessionStorage.removeItem(CLE_PASSAGE); } catch {}
+  achatsServeur = true;
+  if (!passage) { connexionPourUS(); return; }
+  if (passage.lang) s.lang = passage.lang;
+  contact = passage.contact || "";
+  try {
+    const session = await request("renouveler", { refresh: passage.refresh }, false);
+    token = session.token; refresh = session.refresh;
+  } catch { token = refresh = ""; connexionPourUS(); return; }
+  s.email = contact;
+  markEntered();
+  await chargerAchatsUS();
+  const a = s.achats.find((x) => x.numero === numero);
+  if (!a) { page = "usaListe"; return; }
+  achatUS = a.id;
+  if (etat === "annule") { page = "usaDevis"; render(); return notice(t("Paiement annulé : rien n’a été débité. Vous pouvez payer quand vous voulez avant la fin du prix garanti.", "Payment cancelled: nothing was charged. You can pay any time before the price expires."), "info"); }
+  const paye = !["preparation", "devis", "refuse", "expire", "whatsapp"].includes(a.statut);
+  page = paye ? "usaSuivi" : "usaListe"; render();
+  if (!paye) notice(t("Votre paiement est en cours de vérification. Votre achat passe à « Payé » dès qu’il est confirmé.", "Your payment is being checked. Your purchase switches to “Paid” as soon as it is confirmed."), "info");
+}
 // Au retour de Stripe : reprendre la session gardée dans cet onglet, puis lire l'état du paiement sur le serveur.
 async function reprendrePaiement({ etat, numero }) {
   let passage = null;
@@ -3344,4 +3482,7 @@ async function loadCatalogue() {
 }
 if (api) await run(loadCatalogue);
 if (retourPaiement) await run(() => reprendrePaiement(retourPaiement));
+if (retourAchatUS) await run(() => reprendreAchatUS(retourAchatUS));
+// Démo : « ?responsable » ouvre directement l'espace responsable « Des États-Unis ».
+if (!api && usaVisible && new URLSearchParams(location.search).has("responsable")) { markEntered(); page = "usaAdmin"; render(); }
 render();

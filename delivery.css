@@ -156,7 +156,7 @@ main[data-page="driver"] {
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .job small,
 .missionHead small {
@@ -504,7 +504,7 @@ main[data-page="driver"] { --panel: var(--faint) }
 
 @media(min-width:760px) { .funds strong { font-size: clamp(21px,2.6vw,26px) } }
 .balance { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
-.funds { font-size:14px; color:var(--mist); overflow-wrap:anywhere }
+.funds { font-size:14px; color:var(--mist); overflow-wrap:break-word }
 .funds strong { display:block; color:white; font:680 clamp(21px,6.4vw,30px)/1.2 var(--display); margin-top:5px }
 .onRoad {
   display:grid;

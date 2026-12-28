@@ -72,7 +72,7 @@ h2,
 h3,
 p {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 h1,
 h2,
@@ -532,7 +532,7 @@ article {
   border: 1px solid var(--line);
   border-radius: 21px;
   box-shadow: 0 6px 20px #112e6707;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 article > .row strong {
   font-size: 19px;
@@ -1334,7 +1334,7 @@ nav [aria-current="page"] svg { color: var(--accent) }
   display:flex;
   align-items:center;
   gap:12px;
-  overflow-wrap:anywhere;
+  overflow-wrap:break-word;
 }
 .pick .photos {
   flex:0 0 clamp(78px,23vw,106px);

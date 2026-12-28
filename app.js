@@ -13,6 +13,24 @@ for (const memoire of [globalThis.localStorage, globalThis.sessionStorage]) {
 // L'application installée (Capacitor) a déjà ses fichiers : pas de service worker.
 if ("serviceWorker" in navigator && !natif) navigator.serviceWorker.register("sw.js");
 const params = new URLSearchParams(location.search);
+// Pas de mot coupé en fin de ligne (28/12/2026) : à l'affichage, le trait d'union entre deux caractères devient
+// insécable (U+2011, même dessin dans Outfit et Arimo). « États-Unis », « pouvons-nous » ou « DEBZ-US-1234 » restent
+// entiers. Seul le texte affiché change : les champs de saisie et les valeurs copiées gardent le trait d'union normal.
+const insecables = (racine) => {
+  const parcours = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+  for (let n; (n = parcours.nextNode());) {
+    if (!n.data.includes("-") || n.parentElement?.closest("script,style,textarea,code,[contenteditable]")) continue;
+    const texte = n.data.replace(/(?<=\S)-(?=\S)/g, "\u2011");
+    if (texte !== n.data) n.data = texte;
+  }
+};
+new MutationObserver((changements) => {
+  for (const c of changements) {
+    if (c.type === "characterData") { if (c.target.data.includes("-")) insecables(c.target.parentElement || document.body); }
+    else for (const ajout of c.addedNodes) if (ajout.nodeType === 1 || ajout.nodeType === 3) insecables(ajout.nodeType === 1 ? ajout : ajout.parentElement || document.body);
+  }
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+insecables(document.body);
 // Application installée : les pages légales s'ouvrent dans l'application, pas dans un onglet externe.
 if (natif) addEventListener("click", (e) => {
   const lien = e.target.closest?.('a[href^="legal.html"]');
@@ -26,7 +44,7 @@ if (driver) document.querySelector("#splash .devise")?.replaceChildren("Espace l
 // Réseau lent (24/12/2026) : on applique les styles annoncés dans index.html, et on demande tout de suite
 // tous les fichiers de l'application choisie, en une seule vague au lieu de trois.
 // Ces listes doivent suivre les imports de client.js et tour.js (vérifié par model.test.js).
-const MODULES_CLIENT = ["client.js", "access.js", "achatUS.js", "catalog.js", "checkout.js", "countries.js", "customer.js", "entry.js", "famille.js", "fiches.js", "formats.js", "legal.js", "mamou.js", "marque.js", "model.js", "pays.js", "paiement.js", "photo.js", "remboursement.js", "support.js", "ui.js"];
+const MODULES_CLIENT = ["client.js", "access.js", "achatUS.js", "catalog.js", "checkout.js", "countries.js", "customer.js", "entry.js", "famille.js", "fiches.js", "formats.js", "legal.js", "mamou.js", "marque.js", "model.js", "pays.js", "paiement.js", "photo.js", "remboursement.js", "responsableUS.js", "support.js", "ui.js"];
 const MODULES_LIVREUR = ["tour.js", "access.js", "catalog.js", "driver.js", "driverAccount.js", "driverEntry.js", "driverHelp.js", "entry.js", "legal.js", "mamou.js", "marque.js", "model.js", "pays.js", "photo.js", "roundViews.js", "rounds.js", "ui.js", "weights.js"];
 for (const href of driver ? MODULES_LIVREUR : MODULES_CLIENT)
   document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href }));

@@ -28,16 +28,16 @@ main:not([data-page="driver"]) {
 .targetCity span { flex:none; font-weight:400 }
 .targetAction { color:var(--brand); margin-left:auto; font-weight:650; flex:none; font-size:13px }
 .repeatOrder { background:white; color:var(--brand); margin-top:10px; border:1px solid var(--line) }
-.repeatOrder span { min-width:0; overflow-wrap:anywhere; font:600 14px/1.22 var(--display) }
+.repeatOrder span { min-width:0; overflow-wrap:break-word; font:600 14px/1.22 var(--display) }
 .repeatOrder svg:last-child,.recipientChoice svg:last-child { margin-left:auto }
 .repeatOrder svg { width:18px }
 .recipientChoice {
   background:white; color:var(--ink); padding:14px; margin:12px 0;
-  border:1px solid var(--line); overflow-wrap:anywhere;
+  border:1px solid var(--line); overflow-wrap:break-word;
 }
 .recipientChoice[aria-pressed=true] { background:var(--accent); color:var(--brand) }
 .recipientChoice small { display:block; color:var(--secondary); font-weight:400; margin-top:3px }
-.familyNote { background:var(--cream); color:var(--warm); padding:16px; border-radius:18px; overflow-wrap:anywhere; font-weight:600 }
+.familyNote { background:var(--cream); color:var(--warm); padding:16px; border-radius:18px; overflow-wrap:break-word; font-weight:600 }
 [data-page=shop] .product, [data-page=products] .product,
 [data-page=shop] .product:is(:hover,:active,:focus), [data-page=products] .product:is(:hover,:active,:focus) {
   color:var(--ink);
@@ -424,7 +424,7 @@ main:is([data-page="orders"],[data-page="order"]) header { height:60px }
 main:is([data-page="account"],[data-page="people"]) > header { height:58px }
 [data-page="account"] .screen > h1 { margin:0 0 12px }
 .identityCard { background:var(--accent); border-radius:22px; padding:14px }
-.identityName { display:flex; align-items:center; gap:12px; overflow-wrap:anywhere }
+.identityName { display:flex; align-items:center; gap:12px; overflow-wrap:break-word }
 .identityName > div { flex:1; min-width:0 }
 .identityName h2 { margin:0; font-size:18px; line-height:1.2 }
 .identityName small { display:block; color:var(--secondary); margin-top:3px; font:400 13px/1.35 var(--body) }
