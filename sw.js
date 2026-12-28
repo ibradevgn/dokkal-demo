@@ -3,7 +3,7 @@
 // Pages, scripts et styles (réseau 2G, 24/12/2026) : servis tout de suite depuis le téléphone, puis mis à jour
 // en arrière-plan ; la nouvelle version s'affiche à l'ouverture suivante. Ils sont gardés dès l'installation.
 // L'API (/v1/) n'est jamais gardée.
-const CACHE = "debz-v213";
+const CACHE = "debz-v215";
 // Fichiers de l'application, gardés dès l'installation (liste vérifiée par model.test.js).
 const COQUILLE = [
   "./", "index.html", "app.webmanifest", "fonts.css", "palette.css", "style.css", "delivery.css", "horizon.css", "boutique.css", "entry.css",
@@ -20,8 +20,9 @@ const IMAGES = [
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
-  // Un fichier absent ne doit pas bloquer l'installation.
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all([...COQUILLE, ...IMAGES].map((f) => c.add(f).catch(() => {})))));
+  // Un fichier absent ne doit pas bloquer l'installation. « reload » : toujours la version tout juste publiée,
+  // jamais une copie gardée par le navigateur (l'hébergeur autorise 10 min de mémoire, max-age=600) — 28/12/2026.
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all([...COQUILLE, ...IMAGES].map((f) => c.add(new Request(f, { cache: "reload" })).catch(() => {})))));
 });
 
 self.addEventListener("activate", (e) => {
@@ -52,7 +53,8 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     caches.open(CACHE).then(async (c) => {
       const copie = await c.match(cle, { ignoreSearch: true });
-      const reseau = fetch(e.request).then((res) => {
+      // « no-cache » : le navigateur redemande au serveur si le fichier a changé (réponse courte s'il est identique).
+      const reseau = fetch(e.request, { cache: "no-cache" }).then((res) => {
         if (res.ok) c.put(cle, res.clone());
         return res;
       });

@@ -609,13 +609,13 @@ const poidsPastille = (p) => {
 };
 // Économie écrite en vert à côté du prix (promotion ou pack moins cher que ses produits).
 // Stock (décisions du fondateur, 28/12/2026) : « En stock » sous le prix d'un produit seul, une seule pastille
-// (un pack ou une promotion garde « Économie ») ; le nombre seulement à 3 ou moins (« En stock : 2 ») ;
+// (un pack ou une promotion garde « Économie ») ; à 3 ou moins, le chiffre d'abord (« 3 en stock ») ;
 // « Épuisé » à 0 pour tous. Le serveur plafonne « disponible » à 6 : au-delà, pas de nombre (il serait faux).
 // Seulement si le serveur envoie « disponible » : jamais de promesse sans donnée réelle.
 const epuise = (p) => p.disponible === 0;
 const stockCarte = (p) => !Number.isInteger(p.disponible) ? ""
   : epuise(p) ? `<small class="stockCarte epuise">${t("Épuisé", "Sold out")}</small>`
-  : economie(p) ? "" : `<small class="stockCarte enStock">${t("En stock", "In stock")}${p.disponible <= 3 ? t("\u00a0: ", ": ") + p.disponible : ""}</small>`;
+  : economie(p) ? "" : `<small class="stockCarte enStock">${p.disponible <= 3 ? p.disponible + t("\u00a0en stock", "\u00a0in stock") : t("En stock", "In stock")}</small>`;
 const economieCarte = (p) => !economie(p) || epuise(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
 // Prix au kilo ou au litre : le client compare les formats d'un coup d'œil.
 // Prix au kilo retiré des cartes et des fiches (décision du fondateur, 27/12/2026). « Meilleur prix au kg » reste sur le choix du format.
