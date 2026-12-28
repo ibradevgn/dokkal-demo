@@ -31,7 +31,7 @@ export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destin
   const progress=mode==="returning" ? "" : provider
     ? steps([t("Compte","Account"),t("Profil","Profile")],["login","register"].indexOf(page === "provider" ? "login" : page))
     : steps([t("Compte","Account"),t("Vérification","Verification"),t("Profil","Profile")],["login","code","register"].indexOf(page === "phone" ? "login" : page));
-  const panel = (target,content)=>`<div class="entryBar">${back(target)}<small>${test}</small></div>${progress}${content}<div class="entryError" role="status"></div>`;
+  const panel = (target,content)=>`<div class="entryBar">${back(target)}${test?`<small>${test}</small>`:""}</div>${progress}${content}<div class="entryError" role="status"></div>`;
   if (page==="intro") return `<div class="entryBar">${brand}${btn("entryLang",icon("globe")+" "+(lang==="fr"?"FR":"EN"),"entryLang")}</div>
     <div class="trajetAccueil"><div class="carteTrajet">
       <svg viewBox="0 0 320 170" aria-hidden="true">
@@ -74,10 +74,11 @@ export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destin
     <div class="entryChoices">${btn("guest",t("Découvrir les produits","Explore products")+icon("arrow"))}
     ${btn("returning",t("Déjà client ? <strong>Se connecter</strong>","Already a customer? <strong>Sign in</strong>"),"entryLink")}</div>`;
   if (page==="login") return panel("entryBack",
-    title(mode==="returning"?t("Bon retour !","Welcome back!"):t(`Bienvenue chez ${MARQUE}`,`Welcome to ${MARQUE}`),
-    destination==="address"?t("Votre panier et votre destinataire sont gardés. Identifiez-vous pour confirmer votre commande.","Your cart and recipient are saved. Sign in to confirm your order."):t("Créez votre compte ou reconnectez-vous en un instant, sans mot de passe.","Sign up or sign back in instantly, no password."))+
+    title(t("Connexion ou inscription","Sign in or sign up"),
+    (destination==="address"?t("Votre panier et votre destinataire sont gardés. ","Your cart and recipient are saved. "):"")+
+    t("Entrez votre e-mail. Si vous avez déjà un compte, on vous connecte. Sinon, on le crée en un instant, sans mot de passe.","Enter your email. If you already have an account, we sign you in. If not, we create it in a moment, no password."))+
     (!api?`<div class="providers">${btn("provider:Apple",APPLE+t("Continuer avec Apple","Continue with Apple")+"<small>"+t("Simulation","Preview")+"</small>","guest fournisseur apple")}${btn("provider:Google",GOOGLE+t("Continuer avec Google","Continue with Google")+"<small>"+t("Simulation","Preview")+"</small>","guest fournisseur google")}${btn("phone",icon("phone")+t("Continuer avec mon numéro","Continue with my phone number"),"guest fournisseur telephone")}</div><div class="entryOr">${t("ou par e-mail","or use email")}</div>`:"")+
-    `<form data-action="send">${field("contact",t("Adresse e-mail","Email address"),`type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="190" placeholder="nom@example.invalid" value="${esc(contact)}"`)}
+    `<form data-action="send">${field("contact",t("Adresse e-mail","Email address"),`type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="190" placeholder="${t("nom@exemple.com","name@example.com")}" value="${esc(contact)}"`)}
     <small>${api?t("Nous vous envoyons un code à 6 chiffres par e-mail.","We will email you a 6-digit code."):t("Aucun e-mail envoyé. Utilisez une adresse fictive.","No email is sent. Use a fictional address.")}</small>
     ${submit(api?t("Recevoir le code","Get code"):t("Continuer","Continue"))}</form>
     ${btn("accessHelp",t("Besoin d’aide pour vous connecter ?","Need help signing in?"),"entryLink")}`);
@@ -86,7 +87,7 @@ export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destin
     btn("newProfile",t("Créer mon compte","Create my account"))+btn("entryCancel",t("Utiliser une autre adresse","Use another email"),"entryLink"));
   if (page==="accessHelp") return panel("entryLogin",title(t("Retrouver mon compte","Recover my account"),
     t("Entrez l’adresse utilisée à l’inscription. Un nouveau code vous permet de vous reconnecter sans mot de passe.","Enter the address you used to sign up. A fresh code lets you sign back in without a password."))+
-    `<form data-action="send">${field("contact",t("Adresse e-mail","Email address"),`type="email" autocomplete="email" autocapitalize="none" maxlength="190" placeholder="nom@example.invalid" value="${esc(contact)}"`)}
+    `<form data-action="send">${field("contact",t("Adresse e-mail","Email address"),`type="email" autocomplete="email" autocapitalize="none" maxlength="190" placeholder="${t("nom@exemple.com","name@example.com")}" value="${esc(contact)}"`)}
     ${api?"":`<small>${t("Pour essayer un compte existant : ","To try an existing account: ")}${demoEmail}</small>`}
     ${submit(t("Recevoir un nouveau code","Get a new code"))}</form>
     <a class="aideWa entryWa" href="https://wa.me/19295419405?text=${encodeURIComponent(t(`Bonjour ${MARQUE}, je n’arrive pas à me connecter.`,`Hello ${MARQUE}, I cannot sign in.`))}" target="_blank" rel="noopener noreferrer">${icon("phone")}${t(`Écrire à ${MARQUE} sur WhatsApp`,`Message ${MARQUE} on WhatsApp`)}</a>`+
