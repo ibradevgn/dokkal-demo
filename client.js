@@ -106,8 +106,10 @@ if (retourPaiement) history.replaceState(null, "", location.pathname);
 // Retour de Stripe pour un achat des États-Unis (?achatUS=retour|annule&numero=DEBZ-US-…).
 const retourAchatUS = api ? retourStripeUS(location.search) : null;
 if (retourAchatUS) history.replaceState(null, "", location.pathname);
-// Sans retour de Stripe, la session gardée pour le passage ne sert plus : on l'efface tout de suite.
-else if (api) try { sessionStorage.removeItem(CLE_PASSAGE); } catch {}
+// Sans aucun retour de Stripe (commande ou achat des États-Unis), la session gardée pour le passage ne sert plus :
+// on l'efface tout de suite. Correctif du 28/12/2026 : l'ancien « else » l'effaçait aussi au retour d'une commande,
+// ce qui renvoyait le client à la connexion après avoir payé.
+if (api && !retourPaiement && !retourAchatUS) try { sessionStorage.removeItem(CLE_PASSAGE); } catch {}
 const resumeLogin=resume.pending && !s.profile;
 let listPosition = 0;
 let products = api ? [] : demoProducts(s.iso),
