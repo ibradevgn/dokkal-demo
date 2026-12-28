@@ -1858,13 +1858,11 @@ main .respChamp:has(> input, > .respFichier) > span:first-child { grid-column:1 
 /* Pas de mot coupé (28/12/2026) : jamais de césure automatique ; un mot ne se coupe que s'il est plus long que toute la ligne. */
 html { hyphens:manual; -webkit-hyphens:manual }
 
-/* Stock sur les cartes (28/12/2026) : « En stock » au style de « Économie » (vert jade),
+/* Stock sur les cartes (28/12/2026) : « En stock » au style de « Économie » (vert jade), « Épuisé » en rouge framboise de la palette (--danger) sur rose pâle ; bouton « Ajouter » inchangé, seulement désactivé (décision du fondateur).
    gris de la barre des formats pour « Épuisé ». Bouton inactif : même forme que « Ajouter », net, sans transparence. */
 main .pick .stockCarte { display:block; width:max-content; margin-top:6px; padding:1px 8px; border-radius:999px; font:700 12px/1.6 var(--body) }
 main .pick .stockCarte.enStock { background:#E7F6EE; color:var(--jade) }
-main .pick .stockCarte.epuise { background:#F3F1F4; color:var(--secondary) }
-main .pick .quantity.inactif button[disabled][data-action] { opacity:1; background:#F3F1F4; color:var(--secondary); border:1px solid #D9CDE0; box-shadow:none; cursor:not-allowed; pointer-events:none }
-main .pick .quantity.inactif button[disabled][data-action] span { color:inherit }
+main .pick .stockCarte.epuise { background:#FDECEE; color:var(--danger) }
 
 /* Champ sélectionné (28/12/2026, validé par le fondateur) : son propre bord devient prune et plus marqué (2 px),
    sans anneau décollé, sans halo ni ombre ; même taille. :where() garde la priorité minimale pour que les

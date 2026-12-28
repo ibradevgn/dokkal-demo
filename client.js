@@ -575,8 +575,9 @@ function photo(p) {
 }
 function quantity(p, i) {
   const n = s.cart[p.id] || 0;
-  // Même bouton que « Ajouter » (mêmes règles de forme via data-action), seulement grisé et désactivé.
-  if (!n && epuise(p)) return `<div class="quantity inactif"><button disabled data-action="add:${i}" aria-label="${t("Épuisé", "Sold out")} · ${label(p.nom)} · ${label(p.detail)}">+ <span>${t("Ajouter", "Add")}</span></button></div>`;
+  // Produit épuisé (décision du fondateur) : même bouton « Ajouter », même couleur ; le toucher n'ajoute rien
+  // et affiche « Stock épuisé. » (refus dans l'action « add »). aria-disabled pour les lecteurs d'écran.
+  if (!n && epuise(p)) return `<div class="quantity inactif"><button aria-disabled="true" data-action="add:${i}" aria-label="${t("Épuisé", "Sold out")} · ${label(p.nom)} · ${label(p.detail)}">+ <span>${t("Ajouter", "Add")}</span></button></div>`;
   return `<div class="quantity ${n ? "selected" : ""}${n && p.id === popId ? (n === 1 ? " pop premier" : " pop") : ""}">${n ? `<button aria-label="${t("Retirer", "Remove")} ${label(p.nom)} · ${label(p.detail)}" data-action="minus:${i}" ${n === 1 && page === "cart" ? "disabled" : ""}>${n === 1 && page !== "cart" ? icon("trash") : "−"}</button><span>${n}</span>` : ""}<button aria-label="${t("Ajouter", "Add")} ${label(p.nom)} · ${label(p.detail)}" data-action="add:${i}">+${n ? "" : " <span>" + t("Ajouter", "Add") + "</span>"}</button></div>`;
 }
 const heart = (p, i) =>
@@ -2537,7 +2538,7 @@ async function action(id, d = {}) {
       if (cmd === "add" && s.cart[p.id] >= 20)
         throw Error(t("Maximum 20 par article.", "Maximum 20 per item."));
       if (cmd === "add" && Number.isInteger(p.disponible) && (s.cart[p.id] || 0) >= p.disponible)
-        throw Error(p.disponible ? t("Quantité maximale disponible atteinte.", "Maximum available quantity reached.") : t("Ce produit est épuisé.", "This item is sold out."));
+        throw Error(p.disponible ? t("Quantité maximale disponible atteinte.", "Maximum available quantity reached.") : t("Stock épuisé.", "Out of stock."));
       if (page === "cart" && cmd === "minus" && s.cart[p.id] === 1)
         return action("removeItem:" + i);
       const totalAvant = money(total()), nAvant = Object.values(s.cart).reduce((a, q) => a + q, 0);
