@@ -613,9 +613,15 @@ const poidsPastille = (p) => {
 // « Épuisé » à 0 pour tous. Le serveur plafonne « disponible » à 6 : au-delà, pas de nombre (il serait faux).
 // Seulement si le serveur envoie « disponible » : jamais de promesse sans donnée réelle.
 const epuise = (p) => p.disponible === 0;
-const stockCarte = (p) => !Number.isInteger(p.disponible) ? ""
-  : epuise(p) ? `<small class="stockCarte epuise">${t("Épuisé", "Sold out")}</small>`
-  : economie(p) ? "" : `<small class="stockCarte enStock">${p.disponible <= 3 ? p.disponible + t("\u00a0en stock", "\u00a0in stock") : t("En stock", "In stock")}</small>`;
+// Chaque produit seul disponible affiche « En stock » (décision du fondateur, 28/12/2026) : chiffre connu et 3 ou moins
+// → « 3 en stock » ; chiffre inconnu mais offre disponible selon le serveur (« enVente ») ou démo → « En stock ».
+const stockCarte = (p) => {
+  if (epuise(p)) return `<small class="stockCarte epuise">${t("Épuisé", "Sold out")}</small>`;
+  if (economie(p)) return "";
+  const n = Number.isInteger(p.disponible) ? p.disponible : null;
+  if (n === null && !p.enVente && api) return "";
+  return `<small class="stockCarte enStock">${n !== null && n <= 3 ? n + t("\u00a0en stock", "\u00a0in stock") : t("En stock", "In stock")}</small>`;
+};
 const economieCarte = (p) => !economie(p) || epuise(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
 // Prix au kilo ou au litre : le client compare les formats d'un coup d'œil.
 // Prix au kilo retiré des cartes et des fiches (décision du fondateur, 27/12/2026). « Meilleur prix au kg » reste sur le choix du format.
@@ -3489,7 +3495,8 @@ async function loadCatalogue() {
         id: p.id,
         amount_cents: p.amount_cents,
         // Stock vendable plafonné à 6 par le serveur (« disponible ») ; absent = rien d'affiché ; indisponible = 0.
-        ...(!p.available ? { disponible: 0 } : Number.isInteger(p.disponible) && p.disponible >= 0 ? { disponible: p.disponible } : {}),
+        // « enVente » : le serveur dit que l'offre est disponible maintenant (même sans le chiffre exact).
+        ...(!p.available ? { disponible: 0 } : Number.isInteger(p.disponible) && p.disponible >= 0 ? { disponible: p.disponible } : { enVente: true }),
         images: catalog.find((c) => c.id === p.id)?.images,
       }))
       .sort((a,b)=>(rank.get(a.id) ?? Infinity)-(rank.get(b.id) ?? Infinity)));
