@@ -306,8 +306,8 @@ main[data-view="route"]:has(.balance) .balance {
 .mission .codeBoxes input { position:absolute; inset:0; height:100%; opacity:0; margin:0; cursor:text }
 .codeBoxes > span { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px }
 .codeBoxes i { border:1px solid #a79bad; background:var(--mist); border-radius:12px; height:52px; display:grid; place-items:center; font:650 22px var(--display); color:var(--brand) }
-.codeBoxes:focus-within i { border-color:var(--brand) }
-.codeBoxes:focus-within i:empty:not(i:empty ~ i),.codeBoxes:focus-within i:last-child:not(:empty) { outline:2px solid var(--brand) }
+.codeBoxes:focus-within i { border-color:#a79bad }
+.codeBoxes:focus-within i:empty:not(i:empty ~ i),.codeBoxes:focus-within i:last-child:not(:empty) { border-color:var(--brand); box-shadow:inset 0 0 0 1px var(--brand) }
 [data-page=driver] .rideError { display:block; flex-basis:100%; margin:5px 0; color:var(--danger); font:500 13px/1.35 system-ui }
 [data-page=driver] .status[data-state=incident] { background:var(--cream); color:var(--danger) }
 @media(min-width:760px) { main[data-view="route"]:has(.balance) .balance { border-radius:22px } }
@@ -1146,7 +1146,7 @@ main .gainPeriode > * { display:block }
 
 /* Livreur · connexion par numéro guinéen */
 main.entry .numeroGn { display:flex; align-items:stretch; margin-top:6px; border:1px solid #D9CFE0; border-radius:14px; background:#fff; overflow:hidden }
-main.entry .numeroGn:focus-within { border-color:#58226E; box-shadow:0 0 0 3px rgba(88,34,110,.15) }
+main.entry .numeroGn:focus-within { border-color:#58226E; box-shadow:inset 0 0 0 1px #58226E }
 main.entry .numeroGn > span { display:flex; align-items:center; padding:0 12px; background:#F5EDFA; color:#33223B; font-weight:650; font-size:16px; white-space:nowrap; border-right:1px solid #E6DDEB }
 main.entry .numeroGn input { border:0; margin:0; border-radius:0; flex:1; min-width:0; font-size:17px; letter-spacing:.03em; box-shadow:none; outline:none }
 main.entry form button.wide:disabled { opacity:.6 }
@@ -1863,6 +1863,10 @@ html { hyphens:manual; -webkit-hyphens:manual }
 main .pick .stockCarte { display:block; width:max-content; margin-top:6px; padding:1px 8px; border-radius:999px; font:700 12px/1.6 var(--body) }
 main .pick .stockCarte.enStock { background:#E7F6EE; color:var(--jade) }
 main .pick .stockCarte.epuise { background:#F3F1F4; color:var(--secondary) }
-main .pick.epuise .product .photos img { opacity:.6; filter:grayscale(1) }
 main .pick .quantity.inactif button[disabled][data-action] { opacity:1; background:#F3F1F4; color:var(--secondary); border:1px solid #D9CDE0; box-shadow:none; cursor:not-allowed; pointer-events:none }
 main .pick .quantity.inactif button[disabled][data-action] span { color:inherit }
+
+/* Champ sélectionné (28/12/2026, validé par le fondateur) : son propre bord devient prune et plus marqué (2 px),
+   sans anneau décollé, sans halo ni ombre ; même taille. :where() garde la priorité minimale pour que les
+   variantes (recherche sur fond foncé, champ +224…) restent maîtresses. Les boutons gardent leur contour clavier. */
+:where(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea):focus-visible { outline:none; border-color:var(--brand); box-shadow:inset 0 0 0 1px var(--brand) }
