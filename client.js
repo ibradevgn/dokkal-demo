@@ -470,7 +470,7 @@ const annonceAjout = document.createElement("div");
 annonceAjout.className = "srOnly";
 annonceAjout.setAttribute("role", "status");
 document.body.append(annonceAjout);
-let bienvenue = "", signalerOuvert = "", rebond = false, dernierAjout = null, popId = null, reprendreDevis = repriseInitiale.oui, enregistrerProche = repriseInitiale.enregistrer;
+let erreurReprise = "", bienvenue = "", signalerOuvert = "", rebond = false, dernierAjout = null, popId = null, reprendreDevis = repriseInitiale.oui, enregistrerProche = repriseInitiale.enregistrer;
 function annoncerAjout(p) {
   // « Ajouté au panier : … » plutôt que « … ajouté » : pas de faute d'accord selon le produit.
   annonceAjout.textContent = "";
@@ -636,7 +636,7 @@ const stockCarte = (p) => {
   if (n === null && !p.enVente && api) return "";
   return `<small class="stockCarte enStock">${n !== null && n <= 3 ? n + t("\u00a0en stock", "\u00a0in stock") : t("En stock", "In stock")}</small>`;
 };
-const economieCarte = (p) => !economie(p) || epuise(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
+const economieCarte = (p) => !economie(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
 // Prix au kilo ou au litre : le client compare les formats d'un coup d'œil.
 // Prix au kilo retiré des cartes et des fiches (décision du fondateur, 27/12/2026). « Meilleur prix au kg » reste sur le choix du format.
 function cardDetail(p) {
@@ -1122,8 +1122,10 @@ function people() {
   }).join("") + add;
 }
 function addressPage() {
+  // Après la connexion, si le récapitulatif n'a pas pu être préparé : la raison reste affichée ici (pas seulement 4 s en bas).
+  const raison = erreurReprise ? `<p class="repriseErreur" aria-live="assertive">${t("Vous êtes connecté, mais le récapitulatif n’a pas pu être préparé : ", "You’re signed in, but the summary couldn’t be prepared: ")}${e(erreurReprise)}</p>` : "";
   return (
-    `<h1>${t("Votre destinataire", "Your recipient")}</h1>` +
+    `<h1>${t("Votre destinataire", "Your recipient")}</h1>` + raison +
     local() +
     (s.people.length ? `<div class="prochesCartes">${s.people.map((p, i) =>
       `<button type="button" class="procheCarte" data-action="pick:${i}"><span class="initiales">${e((nickname(p) || "?").slice(0, 1).toUpperCase())}</span><span><strong>${e(nickname(p))}</strong><small>${e(p.nom)} · ${e(p.quartier)}</small></span>${icon("chevron")}</button>`).join("")}</div>
@@ -2098,7 +2100,8 @@ function renderInterne(y = 0) {
     const d = { ...address, surprise: address.surprise ? "on" : "", save: enregistrerProche ? "on" : "" };
     main.dataset.page = "address"; main.className = "";
     main.innerHTML = `<section class="repriseCommande" role="status" aria-live="polite"><span class="repriseRond" aria-hidden="true"></span><h1>${t("Vous êtes connecté", "You’re signed in")}</h1><p>${t("Nous préparons votre récapitulatif…", "Preparing your summary…")}</p></section>`;
-    setTimeout(() => run(() => action("estimate", d)).then(() => {
+    erreurReprise = "";
+    setTimeout(() => run(async () => { try { await action("estimate", d); } catch (err) { erreurReprise = err.message; throw err; } }).then(() => {
       // Échec (créneau complet, produit épuisé…) : le formulaire revient, rempli, sous le message d'erreur.
       if (main.querySelector(".repriseCommande")) render();
       if (bienvenue) { notice(bienvenue); bienvenue = ""; }
@@ -2784,6 +2787,7 @@ async function action(id, d = {}) {
       break;
     }
     case "estimate": {
+      erreurReprise = "";
       // En démo, le client voit son récapitulatif sans compte : la connexion est demandée au moment de payer.
       // En mode réel, le serveur exige encore une session pour le devis (à lever côté serveur, voir CONTRAT_FRONT_BACK.md).
       if (api && !token) {

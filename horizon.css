@@ -1876,3 +1876,4 @@ main .repriseCommande p { margin:0; color:var(--secondary) }
 main .repriseCommande .repriseRond { width:36px; height:36px; border-radius:50%; border:3px solid #E6DDEB; border-top-color:var(--brand) }
 @media (prefers-reduced-motion: no-preference) { main .repriseCommande .repriseRond { animation:repriseTourne .8s linear infinite } }
 @keyframes repriseTourne { to { transform:rotate(1turn) } }
+main .repriseErreur { margin:8px 0 14px; padding:12px 14px; border-radius:12px; background:#FDECEE; color:var(--danger); font-size:14px; line-height:1.45 }
