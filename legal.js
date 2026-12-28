@@ -1,4 +1,5 @@
-// Pages légales de Dokkal, en français et en anglais : conditions de vente, remboursement, confidentialité, contact.
+import { MARQUE, RELEVE_BANCAIRE } from "./marque.js";
+// Pages légales de DEBZ, en français et en anglais : conditions de vente, remboursement, confidentialité, contact.
 // Une seule source : l'application (Compte) et la page publique legal.html, demandée par Google Play et l'App Store.
 // Brouillon validé par le fondateur le 26/12/2026 (../PAGES_LEGALES.md). À faire relire par un juriste avant l'ouverture large.
 // Le remboursement suit les règles de remboursement.js et de REMBOURSEMENTS.md : les changer ensemble.
@@ -21,35 +22,35 @@ const lignes = (items) => `<ul class="legalLignes">${items.map(([a, b]) => `<li>
 
 const conditions = [
   {
-    fr: ["Qui nous sommes", `Dokkal est le nom commercial d’${VENDEUR}, entrepreneur individuel aux États-Unis. Adresse : ${insecable(ADRESSE)}, États-Unis. Dokkal achète des produits alimentaires à Mamou, en Guinée, et les livre à la personne que vous choisissez. Pour nous joindre : ${lienMail()} ou ${lienWhatsApp}, de 8 h à 22 h, heure de Guinée.`],
-    en: ["Who we are", `Dokkal is the trade name of ${VENDEUR}, a sole proprietor in the United States. Address: ${insecable(ADRESSE)}, USA. Dokkal buys groceries in Mamou, Guinea, and delivers them to the person you choose. Contact: ${lienMail()} or ${lienWhatsApp}, 8 am to 10 pm Guinea time.`],
+    fr: ["Qui nous sommes", `${MARQUE} est le nom commercial d’${VENDEUR}, entrepreneur individuel aux États-Unis. Adresse : ${insecable(ADRESSE)}, États-Unis. ${MARQUE} achète des produits alimentaires à Mamou, en Guinée, et les livre à la personne que vous choisissez. Pour nous joindre : ${lienMail()} ou ${lienWhatsApp}, de 8 h à 22 h, heure de Guinée.`],
+    en: ["Who we are", `${MARQUE} is the trade name of ${VENDEUR}, a sole proprietor in the United States. Address: ${insecable(ADRESSE)}, USA. ${MARQUE} buys groceries in Mamou, Guinea, and delivers them to the person you choose. Contact: ${lienMail()} or ${lienWhatsApp}, 8 am to 10 pm Guinea time.`],
   },
   {
-    fr: ["Ce que vous achetez", "Des produits et leur livraison à la porte, à Mamou. Dokkal n’envoie pas d’argent et ne remet jamais d’espèces à votre proche."],
-    en: ["What you buy", "Products and their delivery to the door, in Mamou. Dokkal does not send money and never hands cash to your recipient."],
+    fr: ["Ce que vous achetez", `Des produits et leur livraison à la porte, à Mamou. ${MARQUE} n’envoie pas d’argent et ne remet jamais d’espèces à votre proche.`],
+    en: ["What you buy", `Products and their delivery to the door, in Mamou. ${MARQUE} does not send money and never hands cash to your recipient.`],
   },
   {
     fr: ["Votre compte", "Il faut avoir 18 ans. Vous vous connectez avec un code reçu par e-mail : gardez-le pour vous. Donnez des informations exactes. Vous pouvez supprimer votre compte à tout moment dans Compte."],
     en: ["Your account", "You must be 18 or older. You sign in with a code sent by email: keep it to yourself. Give accurate details. You can delete your account at any time in Account."],
   },
   {
-    fr: ["Votre proche", "Vous nous donnez le nom, le téléphone et l’adresse de votre proche. Faites-le avec son accord, et prévenez-le qu’il recevra une livraison Dokkal."],
-    en: ["Your recipient", "You give us your recipient’s name, phone and address. Do so with their consent, and let them know a Dokkal delivery is coming."],
+    fr: ["Votre proche", `Vous nous donnez le nom, le téléphone et l’adresse de votre proche. Faites-le avec son accord, et prévenez-le qu’il recevra une livraison ${MARQUE}.`],
+    en: ["Your recipient", `You give us your recipient’s name, phone and address. Do so with their consent, and let them know a ${MARQUE} delivery is coming.`],
   },
   {
     fr: ["Prix et paiement", puces([
       "Le prix affiché est le prix final, livraison comprise, dans la devise de votre pays. La livraison est aujourd’hui offerte.",
       "Le prix est fixé quand vous validez la commande.",
-      "Vous payez par carte bancaire. Le numéro est saisi chez notre prestataire de paiement, Stripe : Dokkal ne le voit jamais.",
-      "Sur votre relevé bancaire, le paiement apparaît sous le nom DOKKAL MAMOU. Vous recevez un reçu par e-mail.",
+      `Vous payez par carte bancaire. Le numéro est saisi chez notre prestataire de paiement, Stripe : ${MARQUE} ne le voit jamais.`,
+      `Sur votre relevé bancaire, le paiement apparaît sous le nom ${RELEVE_BANCAIRE}. Vous recevez un reçu par e-mail.`,
       "Une commande non payée reste réservée 24 h, puis elle est annulée.",
       "Le paiement Orange Money, pour les clients en Guinée, viendra plus tard. Ces conditions seront alors mises à jour.",
     ])],
     en: ["Prices and payment", puces([
       "The price shown is final, delivery included, in your country’s currency. Delivery is currently free.",
       "The price is set when you confirm the order.",
-      "You pay by card. The number is entered with our payment provider, Stripe: Dokkal never sees it.",
-      "On your bank statement, the payment shows as DOKKAL MAMOU. You get a receipt by email.",
+      `You pay by card. The number is entered with our payment provider, Stripe: ${MARQUE} never sees it.`,
+      `On your bank statement, the payment shows as ${RELEVE_BANCAIRE}. You get a receipt by email.`,
       "An unpaid order is held for 24 hours, then cancelled.",
       "Orange Money payment, for customers in Guinea, will come later. These terms will be updated then.",
     ])],
@@ -66,12 +67,12 @@ const conditions = [
     fr: ["Annulation, retard et livraison impossible", puces([
       "Vous pouvez annuler gratuitement tant que le livreur n’a pas commencé les achats : ouvrez la commande et touchez « Demander l’annulation ».",
       "En cas de retard, vous choisissez d’attendre ou d’annuler. Si vous annulez, vous êtes remboursé en entier.",
-      "Si votre proche ne peut pas être joint, Dokkal vous contacte pour fixer un autre jour. Si la livraison n’a finalement pas lieu, vous êtes remboursé en entier.",
+      `Si votre proche ne peut pas être joint, ${MARQUE} vous contacte pour fixer un autre jour. Si la livraison n’a finalement pas lieu, vous êtes remboursé en entier.`,
     ])],
     en: ["Cancellation, delays and failed delivery", puces([
       "You can cancel free of charge until the driver starts shopping: open the order and tap “Request cancellation”.",
       "If delivery is late, you choose to wait or cancel. If you cancel, you get a full refund.",
-      "If your recipient cannot be reached, Dokkal contacts you to set another day. If the delivery still does not happen, you get a full refund.",
+      `If your recipient cannot be reached, ${MARQUE} contacts you to set another day. If the delivery still does not happen, you get a full refund.`,
     ])],
   },
   {
@@ -91,24 +92,24 @@ const conditions = [
     en: ["Thank-you message", "At handover, your recipient can record a voice message for you. It is only recorded with their consent."],
   },
   {
-    fr: ["Usage interdit", "Pas de fraude, pas de carte qui n’est pas la vôtre, pas de fausse commande. Sinon, Dokkal peut suspendre le compte et annuler les commandes en cours."],
-    en: ["Misuse", "No fraud, no card that is not yours and no fake orders. Otherwise, Dokkal may suspend the account and cancel open orders."],
+    fr: ["Usage interdit", `Pas de fraude, pas de carte qui n’est pas la vôtre, pas de fausse commande. Sinon, ${MARQUE} peut suspendre le compte et annuler les commandes en cours.`],
+    en: ["Misuse", `No fraud, no card that is not yours and no fake orders. Otherwise, ${MARQUE} may suspend the account and cancel open orders.`],
   },
   {
-    fr: ["Notre responsabilité", "Dokkal répond de votre commande jusqu’à la remise. Nous ne sommes pas responsables d’un retard causé par une coordonnée inexacte ou par un événement que nous ne pouvons pas maîtriser (route coupée, troubles). Dans ce cas, vous choisissez un nouveau jour ou le remboursement."],
-    en: ["Our responsibility", "Dokkal is responsible for your order until handover. We are not liable for delays caused by inaccurate details or by events beyond our control (closed roads, unrest). In that case, you choose a new day or a refund."],
+    fr: ["Notre responsabilité", `${MARQUE} répond de votre commande jusqu’à la remise. Nous ne sommes pas responsables d’un retard causé par une coordonnée inexacte ou par un événement que nous ne pouvons pas maîtriser (route coupée, troubles). Dans ce cas, vous choisissez un nouveau jour ou le remboursement.`],
+    en: ["Our responsibility", `${MARQUE} is responsible for your order until handover. We are not liable for delays caused by inaccurate details or by events beyond our control (closed roads, unrest). In that case, you choose a new day or a refund.`],
   },
   {
     fr: ["Changements et litiges", puces([
       "Si ces conditions changent, nous vous prévenons dans l’application. La version acceptée lors de votre commande s’applique à cette commande.",
       "En cas de désaccord, écrivez-nous d’abord : nous cherchons une solution avec vous.",
-      "Avant de contester un paiement auprès de votre banque, contactez-nous : un remboursement par Dokkal est plus rapide.",
+      `Avant de contester un paiement auprès de votre banque, contactez-nous : un remboursement par ${MARQUE} est plus rapide.`,
       "Ces conditions suivent la loi de l’État de New York. Vous gardez la protection que vous donnent les lois de votre pays.",
     ])],
     en: ["Changes and disputes", puces([
       "If these terms change, we tell you in the app. The version you accepted when ordering applies to that order.",
       "If there is a disagreement, contact us first and we will look for a solution together.",
-      "Before disputing a payment with your bank, contact us: a refund from Dokkal is faster.",
+      `Before disputing a payment with your bank, contact us: a refund from ${MARQUE} is faster.`,
       "These terms are governed by the law of the State of New York. You keep the protection your own country’s laws give you.",
     ])],
   },
@@ -166,13 +167,13 @@ const remboursement = [
   {
     fr: ["Délais", puces([
       "Nous répondons sous 24 h. L’heure limite est affichée dans la commande.",
-      "Le remboursement revient sur la carte utilisée, dans la même devise, au centime près. Dokkal paie les frais.",
+      `Le remboursement revient sur la carte utilisée, dans la même devise, au centime près. ${MARQUE} paie les frais.`,
       "Une fois le remboursement envoyé, l’argent apparaît en général sous 5 à 10 jours ouvrés, selon votre banque.",
       "Vous recevez une notification et un e-mail à chaque étape.",
     ])],
     en: ["Timing", puces([
       "We reply within 24 hours. The deadline is shown in the order.",
-      "The refund goes back to the card you used, in the same currency, to the cent. Dokkal pays the fees.",
+      `The refund goes back to the card you used, in the same currency, to the cent. ${MARQUE} pays the fees.`,
       "Once the refund is sent, the money usually appears within 5 to 10 business days, depending on your bank.",
       "You get a notification and an email at each step.",
     ])],
@@ -184,25 +185,25 @@ const remboursement = [
   {
     fr: ["Ce que nous ne faisons pas", puces([
       "Pas de remboursement en espèces.",
-      "Pas de crédit Dokkal à la place de votre argent.",
+      `Pas de crédit ${MARQUE} à la place de votre argent.`,
       "Pas de remplacement sans votre accord.",
     ])],
     en: ["What we do not do", puces([
       "No cash refunds.",
-      "No Dokkal credit instead of your money.",
+      `No ${MARQUE} credit instead of your money.`,
       "No replacement without your consent.",
     ])],
   },
   {
-    fr: ["Vos preuves", "Les photos et les messages que vous envoyez ne sont vus que par vous et l’équipe Dokkal, jamais par le livreur. Ils sont effacés 90 jours après la fin du dossier."],
-    en: ["Your evidence", "Photos and messages you send are seen only by you and the Dokkal team, never by the driver. They are deleted 90 days after the request is closed."],
+    fr: ["Vos preuves", `Les photos et les messages que vous envoyez ne sont vus que par vous et l’équipe ${MARQUE}, jamais par le livreur. Ils sont effacés 90 jours après la fin du dossier.`],
+    en: ["Your evidence", `Photos and messages you send are seen only by you and the ${MARQUE} team, never by the driver. They are deleted 90 days after the request is closed.`],
   },
 ];
 
 const confidentialite = [
   {
-    fr: ["Qui est responsable", `${VENDEUR}, sous le nom commercial Dokkal, ${insecable(ADRESSE)}, États-Unis. Pour toute question sur vos données : ${lienMail()} ou ${lienWhatsApp}.`],
-    en: ["Who is responsible", `${VENDEUR}, trading as Dokkal, ${insecable(ADRESSE)}, USA. For any question about your data: ${lienMail()} or ${lienWhatsApp}.`],
+    fr: ["Qui est responsable", `${VENDEUR}, sous le nom commercial ${MARQUE}, ${insecable(ADRESSE)}, États-Unis. Pour toute question sur vos données : ${lienMail()} ou ${lienWhatsApp}.`],
+    en: ["Who is responsible", `${VENDEUR}, trading as ${MARQUE}, ${insecable(ADRESSE)}, USA. For any question about your data: ${lienMail()} or ${lienWhatsApp}.`],
   },
   {
     fr: ["Ce que nous recueillons sur vous", "Votre nom, votre e-mail, votre pays, votre numéro WhatsApp si vous l’ajoutez, vos commandes, l’état de vos paiements et vos messages à l’assistance. Jamais votre numéro de carte."],
@@ -227,14 +228,14 @@ const confidentialite = [
     ]) + "<p>Without your name, email and the delivery address, we cannot deliver. No decision about you is made by a machine alone.</p>"],
   },
   {
-    fr: ["Qui les voit", "<p>Vous et l’équipe Dokkal. Le livreur voit seulement ce qu’il faut pour livrer, pendant la mission ; ensuite, les coordonnées sont masquées. Les reçus et les photos sont privés. Nos prestataires traitent vos données seulement pour nous :</p>" + lignes([
+    fr: ["Qui les voit", `<p>Vous et l’équipe ${MARQUE}. Le livreur voit seulement ce qu’il faut pour livrer, pendant la mission ; ensuite, les coordonnées sont masquées. Les reçus et les photos sont privés. Nos prestataires traitent vos données seulement pour nous :</p>` + lignes([
       ["Stripe", "Paiement par carte et remboursements · États-Unis et Union européenne"],
       ["Supabase", "Base de données · Francfort, Allemagne"],
       ["Render", "Serveur de l’application · Francfort, Allemagne"],
       ["Resend", "Envoi des e-mails (codes de connexion, reçus) · Irlande"],
       ["WhatsApp (Meta)", "Seulement si vous nous écrivez sur WhatsApp"],
     ]) + "<p>Nous ne vendons jamais vos données. L’application n’a pas de traceur publicitaire.</p>"],
-    en: ["Who sees it", "<p>You and the Dokkal team. The driver only sees what is needed to deliver, during the mission; after that the details are hidden. Receipts and photos are private. Our providers process your data only on our behalf:</p>" + lignes([
+    en: ["Who sees it", `<p>You and the ${MARQUE} team. The driver only sees what is needed to deliver, during the mission; after that the details are hidden. Receipts and photos are private. Our providers process your data only on our behalf:</p>` + lignes([
       ["Stripe", "Card payments and refunds · United States and European Union"],
       ["Supabase", "Database · Frankfurt, Germany"],
       ["Render", "App server · Frankfurt, Germany"],
@@ -243,8 +244,8 @@ const confidentialite = [
     ]) + "<p>We never sell your data. The app has no advertising trackers.</p>"],
   },
   {
-    fr: ["Hors de votre pays", "Vos données sont gardées dans l’Union européenne (Allemagne et Irlande). Elles sont aussi traitées aux États-Unis, où Dokkal est établi, et en Guinée, pour la livraison. Pour les transferts depuis l’Union européenne, nous utilisons les garanties prévues par le RGPD, comme les clauses types de la Commission européenne."],
-    en: ["Outside your country", "Your data is stored in the European Union (Germany and Ireland). It is also processed in the United States, where Dokkal is based, and in Guinea, for delivery. For transfers from the European Union, we use the safeguards provided by the GDPR, such as the European Commission’s standard contractual clauses."],
+    fr: ["Hors de votre pays", `Vos données sont gardées dans l’Union européenne (Allemagne et Irlande). Elles sont aussi traitées aux États-Unis, où ${MARQUE} est établi, et en Guinée, pour la livraison. Pour les transferts depuis l’Union européenne, nous utilisons les garanties prévues par le RGPD, comme les clauses types de la Commission européenne.`],
+    en: ["Outside your country", `Your data is stored in the European Union (Germany and Ireland). It is also processed in the United States, where ${MARQUE} is based, and in Guinea, for delivery. For transfers from the European Union, we use the safeguards provided by the GDPR, such as the European Commission’s standard contractual clauses.`],
   },
   {
     fr: ["Combien de temps", puces([
@@ -267,8 +268,8 @@ const confidentialite = [
     en: ["Your rights", `You can view, correct, download or delete your data: Account, then Privacy and terms, then Manage my data. You can also object to a use, ask us to restrict it or withdraw your consent: write to ${lienMail()}. We reply within 30 days. You can also contact your country’s data protection authority.`],
   },
   {
-    fr: ["Supprimer votre compte", `Dans l’application : Compte, puis Supprimer mon compte. Sans l’application : ${whatsAppSupprimer("Bonjour Dokkal, je souhaite supprimer mon compte.", "écrivez-nous sur WhatsApp")} ou à ${lienMail()}, depuis le numéro ou l’e-mail de votre compte. Nous effaçons votre profil, vos proches et vos favoris sous 30 jours. Les commandes et les reçus restent le temps exigé par la loi, sans votre nom.`],
-    en: ["Delete your account", `In the app: Account, then Delete my account. Without the app: ${whatsAppSupprimer("Hello Dokkal, I would like to delete my account.", "message us on WhatsApp")} or write to ${lienMail()}, from your account’s phone number or email. We erase your profile, recipients and favourites within 30 days. Orders and receipts are kept as long as the law requires, without your name.`],
+    fr: ["Supprimer votre compte", `Dans l’application : Compte, puis Supprimer mon compte. Sans l’application : ${whatsAppSupprimer(`Bonjour ${MARQUE}, je souhaite supprimer mon compte.`, "écrivez-nous sur WhatsApp")} ou à ${lienMail()}, depuis le numéro ou l’e-mail de votre compte. Nous effaçons votre profil, vos proches et vos favoris sous 30 jours. Les commandes et les reçus restent le temps exigé par la loi, sans votre nom.`],
+    en: ["Delete your account", `In the app: Account, then Delete my account. Without the app: ${whatsAppSupprimer(`Hello ${MARQUE}, I would like to delete my account.`, "message us on WhatsApp")} or write to ${lienMail()}, from your account’s phone number or email. We erase your profile, recipients and favourites within 30 days. Orders and receipts are kept as long as the law requires, without your name.`],
   },
   {
     fr: ["Sécurité", "Les échanges sont chiffrés. Le code de remise est vérifié par notre serveur, avec un nombre d’essais limité, et le livreur ne le voit jamais."],
@@ -279,8 +280,8 @@ const confidentialite = [
     en: ["On your phone", "The app keeps your language, cart and preferences on your phone to work faster. These are not advertising cookies."],
   },
   {
-    fr: ["Mineurs", "Dokkal est réservé aux personnes de 18 ans et plus."],
-    en: ["Minors", "Dokkal is for people aged 18 and over."],
+    fr: ["Mineurs", `${MARQUE} est réservé aux personnes de 18 ans et plus.`],
+    en: ["Minors", `${MARQUE} is for people aged 18 and over.`],
   },
   {
     fr: ["Sur les livreurs", "Le nom, le numéro, la zone, les missions, les reçus d’achat, les gains et le numéro Orange Money qui sert à les payer."],
@@ -291,11 +292,11 @@ const confidentialite = [
 const contact = [
   {
     fr: ["Une question, un souci avec une commande ?", lignes([
-      ["WhatsApp, le plus rapide", `${lienWhatsApp}, de 8 h à 22 h, heure de Guinée.`],
+      ["WhatsApp, le plus rapide", `${lienWhatsApp}, 24 h sur 24 et 7 jours sur 7.`],
       ["E-mail", `${lienMail()}. Réponse sous 24 h.`],
     ])],
     en: ["A question, a problem with an order?", lignes([
-      ["WhatsApp, the fastest", `${lienWhatsApp}, 8 am to 10 pm Guinea time.`],
+      ["WhatsApp, the fastest", `${lienWhatsApp}, 24 hours a day, 7 days a week.`],
       ["Email", `${lienMail()}. Reply within 24 hours.`],
     ])],
   },
@@ -312,12 +313,12 @@ const contact = [
     en: ["Press and partners", `Write to ${lienMail(CONTACT)}.`],
   },
   {
-    fr: ["Attention aux arnaques", "Dokkal ne vous demande jamais votre code de connexion, ni le code de remise, ni votre numéro de carte, par message ou au téléphone."],
-    en: ["Beware of scams", "Dokkal never asks for your sign-in code, the handover code or your card number, by message or on the phone."],
+    fr: ["Attention aux arnaques", `${MARQUE} ne vous demande jamais votre code de connexion, ni le code de remise, ni votre numéro de carte, par message ou au téléphone.`],
+    en: ["Beware of scams", `${MARQUE} never asks for your sign-in code, the handover code or your card number, by message or on the phone.`],
   },
   {
-    fr: ["Adresse", `Dokkal, entreprise d’${VENDEUR}<br>${insecable(ADRESSE)}, États-Unis`],
-    en: ["Address", `Dokkal, a business of ${VENDEUR}<br>${insecable(ADRESSE)}, USA`],
+    fr: ["Adresse", `${MARQUE}, entreprise d’${VENDEUR}<br>${insecable(ADRESSE)}, États-Unis`],
+    en: ["Address", `${MARQUE}, a business of ${VENDEUR}<br>${insecable(ADRESSE)}, USA`],
   },
 ];
 
@@ -328,8 +329,8 @@ export const DOCUMENTS = {
   remboursement: {
     titre: { fr: "Remboursement", en: "Refunds" }, onglet: { fr: "Remboursement", en: "Refunds" },
     bref: {
-      fr: ["Annulation avant les achats : remboursement complet.", "Livraison impossible ou retard que vous refusez : remboursement complet.", "Article manquant ou abîmé : signalez-le sous 48 h.", "Réponse sous 24 h. Dokkal paie les frais de remboursement."],
-      en: ["Cancel before shopping starts: full refund.", "Failed delivery, or a delay you do not accept: full refund.", "Missing or damaged item: report it within 48 hours.", "Reply within 24 hours. Dokkal pays the refund fees."],
+      fr: ["Annulation avant les achats : remboursement complet.", "Livraison impossible ou retard que vous refusez : remboursement complet.", "Article manquant ou abîmé : signalez-le sous 48 h.", `Réponse sous 24 h. ${MARQUE} paie les frais de remboursement.`],
+      en: ["Cancel before shopping starts: full refund.", "Failed delivery, or a delay you do not accept: full refund.", "Missing or damaged item: report it within 48 hours.", `Reply within 24 hours. ${MARQUE} pays the refund fees.`],
     },
     articles: remboursement,
   },
@@ -337,8 +338,8 @@ export const DOCUMENTS = {
     titre: { fr: "Confidentialité", en: "Privacy policy" }, onglet: { fr: "Confidentialité", en: "Privacy" },
     // L'essentiel en quatre lignes, montré avant le détail.
     bref: {
-      fr: ["Nous ne vendons jamais vos données.", "Aucun traceur publicitaire dans l’application.", "Dokkal ne voit jamais votre numéro de carte.", "Vous pouvez tout télécharger ou supprimer, à tout moment."],
-      en: ["We never sell your data.", "No advertising trackers in the app.", "Dokkal never sees your card number.", "You can download or delete everything, at any time."],
+      fr: ["Nous ne vendons jamais vos données.", "Aucun traceur publicitaire dans l’application.", `${MARQUE} ne voit jamais votre numéro de carte.`, "Vous pouvez tout télécharger ou supprimer, à tout moment."],
+      en: ["We never sell your data.", "No advertising trackers in the app.", `${MARQUE} never sees your card number.`, "You can download or delete everything, at any time."],
     },
     articles: confidentialite,
   },

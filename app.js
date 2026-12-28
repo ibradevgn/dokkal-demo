@@ -1,10 +1,10 @@
 import { natif } from "./natif.js";
-// Nouveau nom (25/12/2026) : ce que le téléphone gardait sous « debz… » passe sous « dokkal… »,
+// Retour au nom DEBZ (27/12/2026) : ce que le téléphone gardait sous « dokkal… » passe sous « debz… »,
 // une seule fois et avant tout le reste, pour que personne ne perde son panier ni ses réglages.
 for (const memoire of [globalThis.localStorage, globalThis.sessionStorage]) {
   try {
-    for (const ancien of Object.keys(memoire).filter((k) => k.startsWith("debz"))) {
-      const nouveau = "dokkal" + ancien.slice(4);
+    for (const ancien of Object.keys(memoire).filter((k) => k.startsWith("dokkal"))) {
+      const nouveau = "debz" + ancien.slice(6);
       if (memoire.getItem(nouveau) === null) memoire.setItem(nouveau, memoire.getItem(ancien));
       memoire.removeItem(ancien);
     }
@@ -21,11 +21,13 @@ if (natif) addEventListener("click", (e) => {
   location.href = lien.getAttribute("href");
 });
 const driver = params.has("livreur");
+// Écran de lancement du livreur : son propre libellé au lieu du slogan des clients.
+if (driver) document.querySelector("#splash .devise")?.replaceChildren("Espace livreur");
 // Réseau lent (24/12/2026) : on applique les styles annoncés dans index.html, et on demande tout de suite
 // tous les fichiers de l'application choisie, en une seule vague au lieu de trois.
 // Ces listes doivent suivre les imports de client.js et tour.js (vérifié par model.test.js).
-const MODULES_CLIENT = ["client.js", "access.js", "catalog.js", "checkout.js", "countries.js", "customer.js", "entry.js", "famille.js", "fiches.js", "formats.js", "legal.js", "mamou.js", "model.js", "pays.js", "remboursement.js", "support.js", "ui.js"];
-const MODULES_LIVREUR = ["tour.js", "access.js", "catalog.js", "driver.js", "driverAccount.js", "driverEntry.js", "driverHelp.js", "entry.js", "legal.js", "mamou.js", "model.js", "pays.js", "roundViews.js", "rounds.js", "ui.js", "weights.js"];
+const MODULES_CLIENT = ["client.js", "access.js", "achatUS.js", "catalog.js", "checkout.js", "countries.js", "customer.js", "entry.js", "famille.js", "fiches.js", "formats.js", "legal.js", "mamou.js", "marque.js", "model.js", "pays.js", "paiement.js", "photo.js", "remboursement.js", "support.js", "ui.js"];
+const MODULES_LIVREUR = ["tour.js", "access.js", "catalog.js", "driver.js", "driverAccount.js", "driverEntry.js", "driverHelp.js", "entry.js", "legal.js", "mamou.js", "marque.js", "model.js", "pays.js", "photo.js", "roundViews.js", "rounds.js", "ui.js", "weights.js"];
 for (const href of driver ? MODULES_LIVREUR : MODULES_CLIENT)
   document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href }));
 const styles = [...document.querySelectorAll('link[rel="preload"][as="style"]')].map((lien) => new Promise((pret) => {
@@ -122,8 +124,10 @@ const splash = document.getElementById("splash") || document.createElement("div"
 if (driver && params.has("invitation")) splash.remove();
 try { await Promise.all(styles); await import(driver ? "./tour.js" : "./client.js"); }
 finally {
-  splash.remove();
-  // Polices Dokkal (fonts.css, le fichier le plus lourd) : demandées seulement une fois l'application ouverte ;
+  // L'écran de lancement s'efface en fondu dans la première page (immédiatement si le téléphone demande moins d'animations).
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) splash.remove();
+  else { splash.classList.add("sort"); setTimeout(() => splash.remove(), 260); }
+  // Polices DEBZ (fonts.css, le fichier le plus lourd) : demandées seulement une fois l'application ouverte ;
   // en attendant, le texte utilise la police du téléphone (réseau 2G, 24/12/2026).
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "fonts.css" }));
 }

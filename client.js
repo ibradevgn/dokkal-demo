@@ -1,3 +1,4 @@
+import { MARQUE, MARQUE_DITE } from "./marque.js";
 import {accessDraft,accessError,busyMessage,clockState,checkCodeTime,codeClock} from "./access.js";
 import {setupCountry,countries} from "./countries.js";
 import {entryView,entryPages,demoEmail,cleanCode} from "./entry.js";
@@ -8,7 +9,10 @@ import { catalog, english, cases, taux } from "./catalog.js";
 import { fiches, avertissement } from "./fiches.js";
 import { parrainage, prime, messageParrain } from "./famille.js";
 import { texteLegal, lienLegal, DOCUMENTS } from "./legal.js";
-import { modeApi, urlApi } from "./natif.js";
+import { modeApi, urlApi, uuid } from "./natif.js";
+import { photoJpeg } from "./photo.js";
+import { pageUS, listeUS, devisUS, paiementOMUS, suiviUS, devisDemo, nouvelAchat, etapeSuivante, payerUS, messageWhatsAppUS, miniature, serviceUSVisible } from "./achatUS.js";
+import { pageStripe, retourStripe, preparerPassage, lirePassage, CLE_PASSAGE, suitePaiement, ATTENTE_MS, ATTENTE_MAX_MS } from "./paiement.js";
 import { estimer, remboursable, repartirPack } from "./remboursement.js";
 import { PAYS, drapeau, paysDe, devisePays, devinerPays, paysPourDevise } from "./pays.js";
 import {
@@ -33,7 +37,7 @@ import {
 const main = document.querySelector("main"),
   alert = document.querySelector("[role=alert]");
 const api = modeApi();
-const key = "dokkal-demo-v3";
+const key = "debz-demo-v3";
 let s = fresh();
 if (!api)
   try {
@@ -45,10 +49,17 @@ if (!s.pays) {
   if (!s.currencyChosen) s.iso = devisePays(s.pays, api);
 }
 s.demandes ||= [];
-const registration=accessDraft("dokkal.registration."+(api?"pilot":"demo"));
+// « Des États-Unis » (28/12/2026) : ouvert à tous les clients en Guinée ; en mode réel, la demande part sur WhatsApp.
+s.achats ||= [];
+const usaVisible = serviceUSVisible({ recherche: globalThis.location?.search || "" });
+let achatUS = "", omUS = "";
+const ctxUS = () => ({ t, e, money, heading, b, icon, consent, iso: s.iso, api });
+const achatCourant = () => s.achats.find((a) => a.id === achatUS);
+const brouillonUS = () => ({ quoi: "", lien: "", ville: "Conakry", quantite: 1, proche: "", vocal: null, vocalDuree: 0, photo: "" });
+const registration=accessDraft("debz.registration."+(api?"pilot":"demo"));
 const resume=registration.read();
 let codeAddress="",temporaryName=null;
-const firstKey = "dokkal.intro.v1";
+const firstKey = "debz.intro.v1";
 let firstVisit = !s.profile && !s.entered;
 try { if (localStorage.getItem(firstKey)) firstVisit=false; } catch {}
 let entryOrigin="intro", mode="new", provider="", sentAt=0, attempts=0, resendTimer;
@@ -61,6 +72,11 @@ if (!api && !s.profile && new URLSearchParams(location.search).has("bienvenue"))
   firstVisit=true;
   history.replaceState(null,"",location.pathname);
 }
+// Retour de la page Stripe : on lit l'adresse une fois, puis on la nettoie.
+const retourPaiement = api ? retourStripe(location.search) : null;
+if (retourPaiement) history.replaceState(null, "", location.pathname);
+// Sans retour de Stripe, la session gardée pour le passage ne sert plus : on l'efface tout de suite.
+else if (api) try { sessionStorage.removeItem(CLE_PASSAGE); } catch {}
 const resumeLogin=resume.pending && !s.profile;
 let listPosition = 0;
 let products = api ? [] : demoProducts(s.iso),
@@ -82,7 +98,7 @@ let token = "",
   proof = "",
   attempt = "",
   savedCart,
-  device = crypto.randomUUID();
+  device = uuid();
 if(resumeLogin) {
   destination=resume.destination==="address" && Object.keys(s.cart).length?"address":resume.destination==="account"?"account":"shop";
   entryOrigin=destination==="address"?"cart":destination==="account"?"account":"intro";
@@ -115,8 +131,13 @@ const gnf = (cents, iso = s.iso) => iso === "GNF" ? "" :
   taux[iso] ? (Math.round((cents / 100) * taux[iso] / 1000) * 1000).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " GNF" : "";
 // Prix barré : promotion datée, ou pack moins cher que ses articles achetés un par un.
 const economie = (p) => (p.avant_cents > p.amount_cents ? p.avant_cents - p.amount_cents : 0);
-const prixCarte = (p) =>
-  economie(p) ? `<span class="prixBarre"><s>${money(p.avant_cents)}</s><strong>${money(p.amount_cents)}</strong></span>` : `<strong>${money(p.amount_cents)}</strong>`;
+// Prix des cartes (28/12/2026) : en GNF, la devise en plus petit et une coupure possible seulement entre le montant et « GNF »
+// (avant : « 345 000 G / NF » sur petit téléphone).
+const montantCarte = (n) => s.iso !== "GNF" ? money(n) : money(n).replace(/\u00a0?GNF\u00a0?/, (m) => (m.startsWith("\u00a0") ? " " : "") + '<small class="devise">GNF</small>' + (m.endsWith("\u00a0") ? " " : ""));
+const prixCarte = (p) => {
+  const cls = s.iso === "GNF" ? ' class="enGNF"' : "";
+  return economie(p) ? `<span class="prixBarre"><s>${money(p.avant_cents)}</s><strong${cls}>${montantCarte(p.amount_cents)}</strong></span>` : `<strong${cls}>${montantCarte(p.amount_cents)}</strong>`;
+};
 const badgePromo = (p, court = false) =>
   !economie(p) ? "" : `<span class="badgePromo">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %"
     : court ? "−" + Math.round(economie(p) / 100) + (s.iso === "EUR" ? " €" : s.iso === "GNF" ? " GNF" : " $") : t("Économie ", "Save ") + money(economie(p))}</span>`;
@@ -128,7 +149,7 @@ function prixDetail(p) {
   const repere = s.iso === "GNF"
     ? t("+ livraison à la porte : ", "+ door delivery: ") + money(zones[0]?.fee_cents || 0) + t(" par commande · paiement Orange Money", " per order · Orange Money payment")
     : t("Soit environ ", "About ") + gnf(p.amount_cents);
-  return `<div class="prixDetail">${eco ? `<s>${money(p.avant_cents)}</s>` : ""}<h2>${money(p.amount_cents)}</h2>${prixUnite(p)}${badgePromo(p)}</div>
+  return `<div class="prixDetail">${eco ? `<s>${money(p.avant_cents)}</s>` : ""}<h2>${money(p.amount_cents)}</h2>${badgePromo(p)}</div>
     <p class="gnf">${repere}</p>
     ${note ? `<p class="economieNote">${note}</p>` : ""}`;
 }
@@ -171,7 +192,8 @@ function speak(text, id) {
   if (!synth || !text) return notice(t("La lecture à voix haute n’est pas disponible sur ce téléphone.", "Read-aloud is not available on this phone."), "info");
   if (speaking === id) return stopSpeaking();
   synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
+  // Le nom se dit en un seul mot : « Debz », pas « D, E, B, Z ».
+  const u = new SpeechSynthesisUtterance(text.replaceAll(MARQUE, MARQUE_DITE));
   u.lang = s.lang === "en" ? "en-US" : "fr-FR";
   u.rate = 0.9;
   u.onend = u.onerror = () => { if (speaking === id) { speaking = ""; markSpeaking(); } };
@@ -208,6 +230,29 @@ async function voixPrivee(url) {
   vocauxCharges.set(url, lien);
   return lien;
 }
+// Photo de remise (contrat du 26/12) : POST /v1/lien donne un ticket d'une minute, à usage unique ;
+// l'image est lue avec la session et l'en-tête X-Dokkal-Ticket, affichée depuis la mémoire, jamais gardée.
+let photoVue = null;
+function oublierPhoto() {
+  if (photoVue) URL.revokeObjectURL(photoVue.url);
+  photoVue = null;
+}
+async function photoPrivee(numero) {
+  const lien = await request("lien", { numero, type: "photo" });
+  if (lien?.url !== "/v1/commandes/" + numero + "/photo" || typeof lien.ticket !== "string" || !lien.ticket)
+    throw Error(t("Photo indisponible pour le moment.", "Photo unavailable for now."));
+  const r = await fetch(urlApi(lien.url.slice(4)), {
+    headers: { Authorization: "Bearer " + token, "X-Dokkal-Ticket": lien.ticket },
+    cache: "no-store",
+    signal: AbortSignal.timeout(18000),
+  });
+  if (r.status === 403) throw Error(t("Le lien de la photo a expiré. Appuyez à nouveau sur « Voir la photo ».", "The photo link expired. Tap “See the photo” again."));
+  if (!r.ok) throw Error(t("Photo indisponible pour le moment.", "Photo unavailable for now."));
+  const image = await r.blob();
+  if (image.type !== "image/jpeg") throw Error(t("Photo indisponible pour le moment.", "Photo unavailable for now."));
+  oublierPhoto();
+  photoVue = { numero, url: URL.createObjectURL(image) };
+}
 const dureeVoix = (o, kind, demo) => {
   const sec = Math.round(o.voix?.[kind]?.duree_s || 0);
   return sec ? Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") : demo;
@@ -219,10 +264,10 @@ function texteVoix(kind, o, code = "") {
   if (kind === "code") {
     const digits = code.split("").join(", ");
     const liv = prenomLivreur(o);
-    if (liv) return t(`Bonjour ${who}. ${liv}, votre livreur Dokkal, est en route vers chez vous. Votre code de remise est : ${digits}. Je répète : ${digits}. Donnez ce code à ${liv} seulement quand vous avez reçu toutes vos courses.`,
-      `Hello ${who}. ${liv}, your Dokkal driver, is on the way to you. Your delivery code is: ${digits}. Again: ${digits}. Give this code to ${liv} only once you have received everything.`);
-    return t(`Bonjour ${who}. Le livreur de Dokkal arrive bientôt. Votre code de remise est : ${digits}. Je répète : ${digits}. Donnez ce code au livreur seulement quand vous avez reçu toutes vos courses.`,
-      `Hello ${who}. The Dokkal driver is on the way. Your delivery code is: ${digits}. Again: ${digits}. Give this code to the driver only once you have received everything.`);
+    if (liv) return t(`Bonjour ${who}. ${liv}, votre livreur ${MARQUE}, est en route vers chez vous. Votre code de remise est : ${digits}. Je répète : ${digits}. Donnez ce code à ${liv} seulement quand vous avez reçu toutes vos courses.`,
+      `Hello ${who}. ${liv}, your ${MARQUE} driver, is on the way to you. Your delivery code is: ${digits}. Again: ${digits}. Give this code to ${liv} only once you have received everything.`);
+    return t(`Bonjour ${who}. Le livreur de ${MARQUE} arrive bientôt. Votre code de remise est : ${digits}. Je répète : ${digits}. Donnez ce code au livreur seulement quand vous avez reçu toutes vos courses.`,
+      `Hello ${who}. The ${MARQUE} driver is on the way. Your delivery code is: ${digits}. Again: ${digits}. Give this code to the driver only once you have received everything.`);
   }
   const when = o.due_on ? new Date(o.due_on + "T12:00:00").toLocaleDateString(s.lang, { weekday: "long", day: "numeric", month: "long" }) : "";
   const sender = (typeof s.profile === "string" && s.profile.trim().split(/\s+/)[0]) || t("Votre famille", "Your family");
@@ -236,8 +281,28 @@ function texteVoix(kind, o, code = "") {
   const liv = prenomLivreur(o);
   const venue = liv ? t(`Votre livreur s’appelle ${liv}. Il viendra ${when}.`, `Your driver is ${liv}. They will come on ${when}.`)
     : t(`Le livreur viendra ${when}.`, `The driver will come on ${when}.`);
-  return t(`Bonjour ${who}. C’est Dokkal, à Mamou. ${what} ${venue} Nous vous appellerons avant d’arriver.`,
-    `Hello ${who}. This is Dokkal, in Mamou. ${what} ${venue} We will call you before arriving.`);
+  return t(`Bonjour ${who}. C’est ${MARQUE}, à Mamou. ${what} ${venue} Nous vous appellerons avant d’arriver.`,
+    `Hello ${who}. This is ${MARQUE}, in Mamou. ${what} ${venue} We will call you before arriving.`);
+}
+// Photo de remise : à part des messages vocaux, pour qu'elle s'affiche même sans prénom du proche.
+function photoLivraison(o, done) {
+  // Photo de remise : prise par le livreur, montre les courses à la porte (pas de visage sans accord).
+  const imgs = Object.keys(o.items || {}).flatMap((id) => products.find((x) => x.id === id)?.images || []).slice(0, 3);
+  const heure = typeof o.remise === "string" && Number.isFinite(Date.parse(o.remise))
+    ? new Date(o.remise).toLocaleString(s.lang, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Conakry" }) : "";
+  const legende = `<div class="photoLegende">${icon("camera")}<span><span class="voixTitre">${t("Photo de la livraison", "Delivery photo")}</span><small>${t("Prise par le livreur à la remise", "Taken by the driver at handover")}${heure ? " · " + e(heure) : ""}</small></span></div>`;
+  const vue = photoVue?.numero === o.number;
+  const photoRemise = !done ? "" : api ? `<section class="photoRemise">
+      ${vue ? `<div class="photoCadre photoReelle" role="group" aria-label="${t("Photo privée de la livraison", "Private delivery photo")}"><img src="${e(photoVue.url)}" alt="${t("Les courses livrées, devant la porte", "The delivered groceries, at the door")}"></div>` : ""}
+      ${legende}
+      ${vue ? b("photoMasquer", t("Masquer la photo", "Hide the photo"), "link") : b("photoVoir", t("Voir la photo", "See the photo"), "wide soft")}
+      <small class="demoNote">${t("Photo privée : vous seul pouvez la voir.", "Private photo: only you can see it.")}</small>
+    </section>` : !imgs.length ? "" : `<section class="photoRemise">
+      <div class="photoCadre">${imgs.map((f) => `<img src="${e(f)}.webp" alt="">`).join("")}<span class="photoLieu">${icon("pin")}${e(o.person?.quartier || city)} · ${city}</span></div>
+      <div class="photoLegende">${icon("camera")}<span><span class="voixTitre">${t("Photo de la livraison", "Delivery photo")}</span><small>${t("Prise par le livreur à la remise", "Taken by the driver at handover")}${heure ? " · " + e(heure) : ""}</small></span></div>
+      <small class="demoNote">${t("Démo : photo d’exemple. En vrai, la photo des courses devant la porte de votre proche.", "Demo: sample photo. For real, a photo of the groceries at your relative’s door.")}</small>
+    </section>`;
+  return photoRemise;
 }
 function voix(o, done, stage) {
   const who = nickname(o.person);
@@ -253,25 +318,16 @@ function voix(o, done, stage) {
       <div class="merciTete">${icon("heart")}<span><span class="voixTitre">${t("Le merci de ", "A thank-you from ")}${e(who)}</span><small>${t("Message vocal enregistré à la remise, avec son accord", "Voice message recorded at handover, with their consent")}</small></span></div>
       <button type="button" class="merciPlay" data-action="voix:merci">${icon("play")}<span class="onde">${onde}</span><small>0:06</small></button>
     </section>`;
-  // Photo de remise : prise par le livreur, montre les courses à la porte (pas de visage sans accord).
-  const imgs = Object.keys(o.items || {}).flatMap((id) => products.find((x) => x.id === id)?.images || []).slice(0, 3);
-  const heure = typeof o.remise === "string" && Number.isFinite(Date.parse(o.remise))
-    ? new Date(o.remise).toLocaleString(s.lang, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Conakry" }) : "";
-  const photoRemise = !done || !imgs.length ? "" : `<section class="photoRemise">
-      <div class="photoCadre">${imgs.map((f) => `<img src="${e(f)}.webp" alt="">`).join("")}<span class="photoLieu">${icon("pin")}${e(o.person?.quartier || city)} · ${city}</span></div>
-      <div class="photoLegende">${icon("camera")}<span><span class="voixTitre">${t("Photo de la livraison", "Delivery photo")}</span><small>${t("Prise par le livreur à la remise", "Taken by the driver at handover")}${heure ? " · " + e(heure) : ""}</small></span></div>
-      <small class="demoNote">${t("Démo : photo d’exemple. En vrai, la photo des courses devant la porte de votre proche.", "Demo: sample photo. For real, a photo of the groceries at your relative’s door.")}</small>
-    </section>`;
   const nb = lignes.length;
   const titre = `<h3>${icon("sound")}${nb === 1 ? t("1 message vocal envoyé à ", "1 voice message sent to ") : nb + t(" messages vocaux envoyés à ", " voice messages sent to ")}${e(who)}</h3>`;
-  return `${photoRemise}${merci}<details class="vocaux"><summary>${titre}</summary>
-    <p>${t("Votre proche n’a pas besoin de savoir lire ni d’avoir un smartphone : Dokkal l’appelle ou lui envoie un vocal WhatsApp dans sa langue.", "Your relative doesn’t need to read or own a smartphone: Dokkal calls them or sends a WhatsApp voice note in their language.")}</p>
+  return `${merci}<details class="vocaux"><summary>${titre}</summary>
+    <p>${t(`Votre proche n’a pas besoin de savoir lire ni d’avoir un smartphone : ${MARQUE} l’appelle ou lui envoie un vocal WhatsApp dans sa langue.`, `Your relative doesn’t need to read or own a smartphone: ${MARQUE} calls them or sends a WhatsApp voice note in their language.`)}</p>
     <ul>${lignes.join("")}</ul>
     ${api ? "" : `<small class="demoNote">${t("Démo : exemple en français, adressé à « Aïssatou », livreur « Alpha ». En vrai, chaque message est fabriqué pour votre commande, avec le prénom de votre proche et celui du livreur.", "Demo: French example addressed to “Aïssatou”, driver “Alpha”. For real, each message is made for your order, with your relative’s and the driver’s names.")}</small>`}
   </details>`;
 }
 
-// Pour un nouveau client : ce que fait Dokkal, en 3 images.
+// Pour un nouveau client : ce que fait DEBZ, en 3 images.
 function commentCaMarche() {
   if (s.orders.length) return "";
   const etapes = [
@@ -360,18 +416,18 @@ const notice = (text, ton = "ok") => {
     alert.classList.remove("added");
   }, added ? 1500 : 5000);
 };
-// Confirmation brève après un ajout (3 s), sans rien cacher durablement.
-const toast = document.createElement("div");
-toast.className = "ajoutToast";
-toast.setAttribute("role", "status");
-document.body.append(toast);
-let bienvenue = "", signalerOuvert = "", toastTimer, rebond = false, reprendreDevis = false, enregistrerProche = false;
-function ajoutToast(p) {
-  clearTimeout(toastTimer);
-  toast.innerHTML = `${icon("check")}<span><strong>${label(p.nom)}</strong> ${t("ajouté", "added")} · ${t("Total", "Total")} ${money(total())}</span><button type="button">${t("Voir", "View")}</button>`;
-  toast.querySelector("button").onclick = () => { toast.classList.remove("visible"); run(() => action("cart")); };
-  toast.classList.add("visible");
-  toastTimer = setTimeout(() => toast.classList.remove("visible"), 3000);
+// Ajout au panier (28/12/2026) : pas de bulle qui cache la liste. La confirmation se voit sur place
+// (le bouton devient « − 1 + » avec un rebond, le panier du menu rebondit et affiche le total),
+// et elle est annoncée aux lecteurs d'écran par cette zone invisible.
+const annonceAjout = document.createElement("div");
+annonceAjout.className = "srOnly";
+annonceAjout.setAttribute("role", "status");
+document.body.append(annonceAjout);
+let bienvenue = "", signalerOuvert = "", rebond = false, dernierAjout = null, popId = null, reprendreDevis = false, enregistrerProche = false;
+function annoncerAjout(p) {
+  // « Ajouté au panier : … » plutôt que « … ajouté » : pas de faute d'accord selon le produit.
+  annonceAjout.textContent = "";
+  setTimeout(() => { annonceAjout.textContent = `${t("Ajouté au panier", "Added to cart")} : ${t(p.nom, english[p.nom] || p.nom)} · ${t("Total", "Total")} ${money(total())}`; }, 50);
 }
 const remember = () => {
   if (!api)
@@ -394,7 +450,7 @@ function clear() {
   query = "";
   category = "all";
   destination = "account";
-  device = crypto.randomUUID();
+  device = uuid();
   if (!api) products = avecDemandes(demoProducts("USD"));
 }
 async function request(path, data, retry = true) {
@@ -427,8 +483,15 @@ async function request(path, data, retry = true) {
     render();
     throw Error(t("Session expirée. Reconnectez-vous pour continuer.","Session expired. Sign in again to continue."));
   }
-  throw Error(
-    {
+  // Refus métier (409) propres à une action : un message qui dit quoi faire, plutôt que « rechargez la page ».
+  const refus409 = {
+    annuler: t("L’annulation n’est plus possible en ligne : les achats ont peut-être commencé. Écrivez-nous sur WhatsApp.", "Cancellation is no longer possible online: shopping may have started. Message us on WhatsApp."),
+    noter: t("Cette commande est déjà notée.", "This order has already been rated."),
+    signaler: t("Ce signalement n’a pas pu être envoyé. Écrivez-nous sur WhatsApp.", "This report could not be sent. Message us on WhatsApp."),
+    "parrainage/utiliser": t("Ce code d’invitation n’est pas valable pour votre compte.", "This invite code is not valid for your account."),
+  };
+  throw Object.assign(Error(
+    (r.status === 409 && refus409[path]) || {
       400: t("Vérifiez les informations saisies.", "Check your information."),
       401: t("Code incorrect ou expiré.", "Invalid or expired code."),
       403: t("Accès refusé pour ce compte.", "Access denied for this account."),
@@ -437,18 +500,28 @@ async function request(path, data, retry = true) {
         "This changed in the meantime. Reload the page, then try again.",
       ),
       404: t(
-        "Fonction indisponible sur ce serveur de test.",
-        "Unavailable on this test server.",
+        "Cette fonction n’est pas encore disponible.",
+        "This feature is not available yet.",
       ),
     }[r.status] || t("Service indisponible.", "Service unavailable."),
-  );
+  ), { status: r.status, code: (await r.json().catch(() => null))?.erreur });
+}
+// Mode réel : le code d'invitation, les invités et le crédit viennent du serveur (GET /v1/parrainage), jamais du téléphone.
+let parrainageEnCours = false;
+async function chargerParrainage() {
+  const r = await request("parrainage");
+  s.parrain = { code: r.code, invites: r.invites || 0, gagne: r.gagne_cents || 0, disponible: r.disponible_cents ?? r.gagne_cents ?? 0, serveur: true };
 }
 async function sync(notifications = s.notify) {
-  const r = await request("sync", {
-    appareil: device,
-    version: "1.0.0",
-    notifications,
-  });
+  let r;
+  try {
+    r = await request("sync", { appareil: device, version: "1.0.0", notifications });
+  } catch (err) {
+    // Serveur du 31 : pas de POST /v1/sync. La liste des commandes vient alors de GET /v1/reservations (sans alertes ni panier).
+    if (err.status !== 404) throw err;
+    const liste = await request("reservations");
+    r = { notifications, reservations: liste?.reservations || [], panier: null, alertes: [] };
+  }
   s.notify = r.notifications;
   s.orders = mergeOrders(s.orders, r.reservations);
   savedCart = restore(r.panier?.cart?.items || {}, products);
@@ -469,7 +542,7 @@ function photo(p) {
 }
 function quantity(p, i) {
   const n = s.cart[p.id] || 0;
-  return `<div class="quantity ${n ? "selected" : ""}">${n ? `<button aria-label="${t("Retirer", "Remove")} ${label(p.nom)} · ${label(p.detail)}" data-action="minus:${i}" ${n === 1 && page === "cart" ? "disabled" : ""}>${n === 1 && page !== "cart" ? icon("trash") : "−"}</button><span>${n}</span>` : ""}<button aria-label="${t("Ajouter", "Add")} ${label(p.nom)} · ${label(p.detail)}" data-action="add:${i}">+${n ? "" : " <span>" + t("Ajouter", "Add") + "</span>"}</button></div>`;
+  return `<div class="quantity ${n ? "selected" : ""}${n && p.id === popId ? (n === 1 ? " pop premier" : " pop") : ""}">${n ? `<button aria-label="${t("Retirer", "Remove")} ${label(p.nom)} · ${label(p.detail)}" data-action="minus:${i}" ${n === 1 && page === "cart" ? "disabled" : ""}>${n === 1 && page !== "cart" ? icon("trash") : "−"}</button><span>${n}</span>` : ""}<button aria-label="${t("Ajouter", "Add")} ${label(p.nom)} · ${label(p.detail)}" data-action="add:${i}">+${n ? "" : " <span>" + t("Ajouter", "Add") + "</span>"}</button></div>`;
 }
 const heart = (p, i) =>
   `<button class="love" aria-label="${t("Favoris", "Favorites")} · ${label(p.nom)}" aria-pressed="${s.fav.includes(p.id)}" data-action="fav:${i}">${icon("heart")}</button>`;
@@ -501,7 +574,7 @@ const poidsPastille = (p) => {
 // Économie écrite en vert à côté du prix (promotion ou pack moins cher que ses produits).
 const economieCarte = (p) => !economie(p) ? "" : `<small class="economieCarte">${p.avant_type === "promo" ? "−" + Math.round((economie(p) / p.avant_cents) * 100) + " %" : t("Économie ", "Save ") + money(economie(p))}</small>`;
 // Prix au kilo ou au litre : le client compare les formats d'un coup d'œil.
-const prixUnite = (p) => { const c = contenance(p); return c ? `<small class="prixUnite">${money(Math.round(p.amount_cents / c.n))}/${c.u}</small>` : ""; };
+// Prix au kilo retiré des cartes et des fiches (décision du fondateur, 27/12/2026). « Meilleur prix au kg » reste sur le choix du format.
 function cardDetail(p) {
   if (p.rayon !== "packs") return `<small>${label(p.detail)}</small>`;
   // Contenu écrit toujours pareil : « Riz 50 kg · Sucre 50 kg · Huile 10 L ».
@@ -516,7 +589,7 @@ function cardDetail(p) {
 // « Je ne trouve pas mon produit » (25/12/2026) : le client demande un produit absent du catalogue.
 // L'équipe de Mamou le cherche et propose un prix AVANT tout paiement ; le client l'ajoute alors au panier.
 // Serveur : POST /v1/demandes, GET /v1/demandes (voir CONTRAT_FRONT_BACK.md, « Demandes de produit »).
-const WHATSAPP_DOKKAL = "19295419405";
+const WHATSAPP_DEBZ = "19295419405";
 let brouillon = { quoi: "", quantite: "", proche: "", vocal: null, vocalDuree: 0, photo: "" };
 let enregistreur = null, debutVocal = 0, arretVocal;
 // Protection de l'essai (25/12/2026) : tant que le serveur ne connaît pas /v1/demandes,
@@ -533,10 +606,10 @@ const demandesEnLigne = () => api && token && demandesServeur;
 function messageDemande() {
   const pour = s.people[Number(brouillon.proche)] ? nickname(s.people[Number(brouillon.proche)]) : "";
   const joint = [brouillon.vocal ? t("un vocal", "a voice note") : "", brouillon.photo ? t("une photo", "a photo") : ""].filter(Boolean).join(t(" et ", " and "));
-  return t(`Bonjour Dokkal, je cherche : ${brouillon.quoi || "…"}${brouillon.quantite ? ", " + brouillon.quantite : ""}${pour ? ", pour " + pour : ""}.${joint ? ` Je vous envoie aussi ${joint} juste après.` : ""}`,
-    `Hello Dokkal, I am looking for: ${brouillon.quoi || "…"}${brouillon.quantite ? ", " + brouillon.quantite : ""}${pour ? ", for " + pour : ""}.${joint ? ` I will also send ${joint} right after.` : ""}`);
+  return t(`Bonjour ${MARQUE}, je cherche : ${brouillon.quoi || "…"}${brouillon.quantite ? ", " + brouillon.quantite : ""}${pour ? ", pour " + pour : ""}.${joint ? ` Je vous envoie aussi ${joint} juste après.` : ""}`,
+    `Hello ${MARQUE}, I am looking for: ${brouillon.quoi || "…"}${brouillon.quantite ? ", " + brouillon.quantite : ""}${pour ? ", for " + pour : ""}.${joint ? ` I will also send ${joint} right after.` : ""}`);
 }
-const ouvrirWhatsApp = () => window.open(`https://wa.me/${WHATSAPP_DOKKAL}?text=${encodeURIComponent(messageDemande())}`, "_blank", "noopener");
+const ouvrirWhatsApp = () => window.open(`https://wa.me/${WHATSAPP_DEBZ}?text=${encodeURIComponent(messageDemande())}`, "_blank", "noopener");
 function majuscule(v = "") { return v.charAt(0).toUpperCase() + v.slice(1); }
 function produitDemande(d) {
   return { id: "demande-" + d.id, nom: majuscule(d.quoi) || t("Produit demandé", "Requested product"), detail: d.quantite || "", rayon: "demandes",
@@ -550,7 +623,7 @@ function avecDemandes(list) {
 }
 function demandeVide() {
   return `<div class="videAccueil demandeVide"><span>${icon("search")}</span>
-    <h2>${t(`Pas encore de « ${e(query)} » chez Dokkal`, `No “${e(query)}” at Dokkal yet`)}</h2>
+    <h2>${t(`Pas encore de « ${e(query)} » chez ${MARQUE}`, `No “${e(query)}” at ${MARQUE} yet`)}</h2>
     <p>${t("Dites-nous ce que vous voulez : notre équipe le cherche au marché de Mamou et vous donne le prix avant tout paiement.", "Tell us what you need: our team looks for it at the Mamou market and gives you the price before any payment.")}</p>
     ${b("demander", t("Demander ce produit", "Request this product"), "wide")}
     ${b("filter:all", t("Voir tous les produits", "See all products"), "wide soft")}</div>`;
@@ -603,18 +676,12 @@ function demandesPage() {
     ${cartes || `<div class="videAccueil"><span>${icon("search")}</span><h2>${t("Aucune demande", "No requests")}</h2><p>${t("Un produit manque ? Demandez-le, nous le cherchons à Mamou.", "Something missing? Ask for it, we look for it in Mamou.")}</p></div>`}
     ${b("demander", "+ " + t("Demander un autre produit", "Request another product"), "wide soft")}`;
 }
-async function photoDemande(file) {
-  if (!file?.size || file.size > 12000000) throw Error(t("Choisissez une photo de moins de 12 Mo.", "Choose a photo under 12 MB."));
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 1280 / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = img.width * k; c.height = img.height * k;
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  img.close();
-  return c.toDataURL("image/jpeg", 0.78);
-}
+// Photos jointes (demande, signalement) : JPEG d'1 Mo au plus, voir photo.js.
+const photoDemande = (file) => photoJpeg(file, t);
 const lireDataUrl = (blob) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(blob); });
 function garderBrouillon() {
+  const u = main.querySelector('form[data-action="usaEnvoyer"]');
+  if (u) { const d = Object.fromEntries(new FormData(u)); Object.assign(brouillon, { quoi: d.quoi ?? brouillon.quoi, lien: d.lien ?? brouillon.lien, ville: d.ville ?? brouillon.ville, quantite: d.quantite ?? brouillon.quantite }); return; }
   const f = main.querySelector('form[data-action="demandeEnvoyer"]');
   if (!f) return;
   const d = Object.fromEntries(new FormData(f));
@@ -665,7 +732,7 @@ function cards() {
         ({ p, i, options }) =>
           `<article class="pick${options.length > 1 ? " adjustable" : ""}${s.cart[p.id] || options.some((o) => s.cart[o.p.id]) ? " dansPanier" : ""}">
             <button class="product" data-action="detail:${i}">${photo(p)}${poidsPastille(p)}
-            <span class="pickInfo"><span>${label(p.nom)}</span>${cardDetail(p)}${prixCarte(p)}${prixUnite(p)}${economieCarte(p)}</span></button>
+            <span class="pickInfo"><span>${label(p.nom)}</span>${cardDetail(p)}${prixCarte(p)}${economieCarte(p)}</span></button>
             <div class="pickActions">${heart(p,i)}${quantity(p,i)}</div>
             ${formatPicker(p,options)}
           </article>`,
@@ -680,12 +747,17 @@ const departmentArt = {
   huile: '<rect x="13" y="4" width="10" height="5" rx="1" fill="var(--accent)"/><path fill="white" d="M14 9h8v3l5 5v16q0 3-3 3H12q-3 0-3-3V17l5-5Z"/><path fill="var(--accent)" d="M9 20h18v11H9zM32 9q-8 11 0 11t0-11Z"/>',
   epicerie: '<path fill="white" d="M9 24 5 10q-1-6 4-6 3 0 5 5l5 14M22 23V10h10v13"/><path d="m7 13 5-3m-4 8 5-3M24 10V6h6v4"/><path fill="var(--accent)" d="M4 18h32l-4 17H8Z"/><path d="m13 23 1 7m6-7v7m7-7-1 7"/>',
 };
+// Entrée du service « Des États-Unis » (décision du 28/12/2026) : une vignette dans les rayons.
+// Vignette « Des USA » pour tous les clients, diaspora comprise (décision du 28/12/2026 : « Oui, à tout le monde »).
+const entreeUS = () => usaVisible;
+const vignetteUS = () => `<button data-action="usaEntree" class="rayonUS"><span><svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(2 2) scale(1.5)" stroke-width="1.35"><path d="M10 14 3 11l1-2 7 1 5-6q2-1 3 0t0 3l-6 5 1 7-2 1-3-7-3 3v3l-2 1-1-4-4-1 1-2h3z"/></g></svg><i>🇺🇸</i></span>${t("Des USA", "From the US")}</button>`;
 function departments() {
-  return `<div class="departments">${Object.entries(departmentArt)
+  const avecUS = entreeUS();
+  return `<div class="departments${avecUS ? " avecUS" : ""}">${Object.entries(departmentArt)
     .filter(([k]) => products.some((p) => p.rayon === k))
     .map(([k, art]) =>
       `<button data-action="department:${k}"><span><svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round">${art}</svg></span>${sections()[k]}</button>`
-    ).join("")}</div>`;
+    ).join("")}${avecUS ? vignetteUS() : ""}</div>`;
 }
 const city = "Mamou";
 const nickname = (a) => a?.surnom?.trim() || a?.nom?.trim() || "";
@@ -728,12 +800,14 @@ function welcome() {
     ${departments()}</div>`;
 }
 // Après les produits : la vitrine du moment, puis le mode d'emploi (nouveau client seulement).
+// L'accueil montre au plus 4 cartes : « Voir les N › » seulement s'il reste des produits à découvrir.
+const nbVitrine = () => products.filter((p) => !p.demande).length;
 const apresProduits = () => `<div class="apresProduits">${ramadan()}${commentCaMarche()}</div>`;
 function shop() {
   const home = page === "shop";
   return `<div class="lookup">${icon("search")}<input type="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="${t("Recherche", "Search")}" placeholder="${t("Chercher un produit", "Search products")}" value="${e(query)}"><button type="button" class="aideEntete" data-action="aideContact" aria-label="${t("Aide et WhatsApp", "Help and WhatsApp")}">${icon("help")}<span>${t("Aide", "Help")}</span></button></div>
  ${home ? welcome() : ""}
- ${home ? `<h1 class="pourLecteur">${t("Dokkal · courses livrées à Mamou", "Dokkal · groceries delivered in Mamou")}</h1>` : ""}<div class="section-title">${home ? `<h2>${query ? t("Résultats", "Results") : t("Les essentiels", "Essentials")}</h2>` : `<h1>${t("Produits", "Products")}</h1>`}${home && !query ? b("products", t(`Voir les ${products.filter((p) => !p.demande).length} ›`, `See all ${products.filter((p) => !p.demande).length} ›`), "link") : ""}</div>
+ ${home ? `<h1 class="pourLecteur">${t(`${MARQUE} · courses livrées à Mamou`, `${MARQUE} · groceries delivered in Mamou`)}</h1>` : ""}<div class="section-title">${home ? `<h2>${query ? t("Résultats", "Results") : t("Les essentiels", "Essentials")}</h2>` : `<h1>${t("Produits", "Products")}</h1>`}${home && !query && nbVitrine() > 4 ? b("products", t(`Voir les ${nbVitrine()} ›`, `See all ${nbVitrine()} ›`), "link") : ""}</div>
  ${
    home
      ? ""
@@ -809,7 +883,7 @@ function related(p) {
       .join("")
   );
 }
-// Ce qu'on achète vraiment avec Dokkal, rappelé sous le bouton.
+// Ce qu'on achète vraiment avec DEBZ, rappelé sous le bouton.
 const reperes = () => `<ul class="reperes">
   <li>${icon("pin")}${t("Livré à la porte à Mamou", "Delivered to the door in Mamou")}</li>
   <li>${icon("camera")}${t("Photo à la livraison", "Photo on delivery")}</li>
@@ -943,12 +1017,12 @@ const personFields = (a) =>
     },
     a,
   );
+// Mode réel : une phrase de confiance ; jamais « données fictives » devant un vrai client.
 const local = () =>
   "<p>" +
-  t(
-    "Données fictives uniquement. Enregistrement local dans cet onglet.",
-    "Fictional data only. Saved locally in this tab.",
-  ) +
+  (api
+    ? t("Ces informations servent uniquement à livrer vos courses.", "This information is used only to deliver your groceries.")
+    : t("Données fictives uniquement. Enregistrement local dans cet onglet.", "Fictional data only. Saved locally in this tab.")) +
   "</p>";
 function people() {
   const title = heading(t("Mes destinataires", "My recipients"));
@@ -1199,8 +1273,15 @@ function etatHero(o, stage, done, message) {
   const ic = o.status === "cancelled" ? "help" : done ? "check" : pictos[Math.max(0, stage)] || "orders";
   const titre = o.status === "cancelled" ? t("Commande annulée", "Order cancelled") : done ? t("Livrée", "Delivered")
     : o.status === "awaiting_payment" ? t("En attente de paiement", "Awaiting payment") : status(o.status);
-  return `<section class="etatHero" data-state="${e(o.status)}"><span class="etatIcone">${icon(ic)}</span>
+  return `<section class="etatHero${animerSuivi(o)}" data-state="${e(o.status)}"><span class="etatIcone">${icon(ic)}</span>
     <div><strong>${titre}</strong>${orderDate(o) ? `<small>${orderDate(o)}</small>` : ""}${message ? `<small class="pourQui">${message}</small>` : ""}</div>${barreSuivi(o)}</section>`;
+}
+// Le suivi s'anime à la première ouverture d'une commande dans un état donné, pas à chaque mise à jour de l'écran.
+const suiviVu = new Map();
+function animerSuivi(o) {
+  const k = o.number + ":" + o.status, vu = suiviVu.get(k), maintenant = Date.now();
+  if (vu === undefined) suiviVu.set(k, maintenant);
+  return vu === undefined || maintenant - vu < 1500 ? " anime" : "";
 }
 // Barre en 6 morceaux sous l'état : on voit d'un coup d'œil où en est la commande.
 function barreSuivi(o) {
@@ -1287,7 +1368,7 @@ function signalerPage() {
   const calcul = detail.length ? `<details class="rbCalcul"><summary>${t("Comment c’est calculé ?", "How is this calculated?")}</summary><dl>${detail.map((d) => {
     const l = lignes.find((x) => x.id === d.id);
     return `<dt>${d.quantite} × ${label(l.p.nom)}${l.pack ? ` <small>(${label(l.pack.nom)})</small>` : ""}</dt><dd>${money(d.prix_cents, o.currency)}</dd>${d.part_remise_cents ? `<dt>${t("Part de la remise", "Share of the discount")}</dt><dd>− ${money(d.part_remise_cents, o.currency)}</dd>` : ""}`;
-  }).join("")}<dt><strong>${t("Total", "Total")}</strong></dt><dd><strong>${money(total_cents, o.currency)}</strong></dd></dl><p>${t("Les frais de paiement restent à la charge de Dokkal.", "Payment fees are paid by Dokkal.")}</p></details>` : "";
+  }).join("")}<dt><strong>${t("Total", "Total")}</strong></dt><dd><strong>${money(total_cents, o.currency)}</strong></dd></dl><p>${t(`Les frais de paiement restent à la charge de ${MARQUE}.`, `Payment fees are paid by ${MARQUE}.`)}</p></details>` : "";
   const livrer = signalBrouillon.souhait === "livrer";
   return `${heading(t("Signaler un problème", "Report a problem"), "order")}
     <p class="rbSous">${t("Commande ", "Order ")}${e(o.number)}${limite ? t(" · vous avez jusqu’au ", " · you have until ") + quandRb(limite.toISOString()) : ""}</p>
@@ -1341,7 +1422,7 @@ function dossierRemboursement(r, o) {
   const frise = r.evenements.map((v, k) => {
     const actuel = k === r.evenements.length - 1 && !finaux.includes(v.statut);
     const [titre, aide] = texteEtape(r, v, o, actuel);
-    return `<li class="${actuel ? "enCours" : v.statut === "refuse" || v.statut === "echec" ? "nonFait" : "fait"}"><span class="rond">${actuel ? "" : icon(v.statut === "refuse" || v.statut === "echec" ? "close" : "check")}</span><h4>${titre}</h4><time>${quandRb(v.le)}</time>${aide ? `<p>${aide}</p>` : ""}${v.message ? `<blockquote>« ${e(v.message)} »<small>${t("L’équipe Dokkal", "The Dokkal team")}</small></blockquote>` : ""}</li>`;
+    return `<li class="${actuel ? "enCours" : v.statut === "refuse" || v.statut === "echec" ? "nonFait" : "fait"}"><span class="rond">${actuel ? "" : icon(v.statut === "refuse" || v.statut === "echec" ? "close" : "check")}</span><h4>${titre}</h4><time>${quandRb(v.le)}</time>${aide ? `<p>${aide}</p>` : ""}${v.message ? `<blockquote>« ${e(v.message)} »<small>${t(`L’équipe ${MARQUE}`, `The ${MARQUE} team`)}</small></blockquote>` : ""}</li>`;
   }).join("") + futurs.map((f) => `<li class="avenir"><span class="rond"></span><h4>${f === "rembourse" ? t("Remboursé", "Refunded") : f === "remplace" ? t("Nouvelle livraison", "Redelivery") : t("Accepté", "Accepted")}</h4><p>${t("Nous vous prévenons dès que c’est fait.", "We will let you know as soon as it’s done.")}</p></li>`).join("");
   const lignes = r.lignes.map((l) => `<div class="rbLigne">${photo(products.find((x) => x.id === idProduit(l.id)) || {})}<span>${l.quantite} × ${label(l.nom)}${l.pack ? `<small>${t("du ", "from ")}${label(l.pack)}</small>` : ""}<small>${e(cases.motifs[r.motif]?.[t(0, 1)] || "")}${r.photo ? t(" · photo jointe", " · photo attached") : ""}</small></span>${r.souhait === "livrer" ? "" : `<b>${money(l.montant_cents, o.currency)}</b>`}</div>`).join("");
   const remise = typeof o.remise === "string" ? quandRb(o.remise) : "";
@@ -1387,8 +1468,8 @@ function order() {
     `<div class="handover">${proof
       ? `<strong>${e(proof)}</strong>${link("hide", t("Masquer le code","Hide code"))}`
       : b("proof",t("Voir le code de remise","View delivery code"))}
-      <small>${t("Partagez ce code avec votre proche uniquement à la remise. Dokkal ne vous le demandera jamais, ni par appel ni par message.","Share this code with your recipient only at handover. Dokkal will never ask you for it, by call or by message.")}</small>
-      ${o.paiement === "a_la_livraison" ? `<small class="omRappel">${t(`À l’arrivée, ${amount(o)} sont payés par Orange Money au numéro marchand Dokkal. Le livreur remet les courses dès que Dokkal confirme le paiement : il ne touche jamais d’argent liquide.`, `On arrival, ${amount(o)} is paid by Orange Money to the Dokkal merchant number. The driver hands over once Dokkal confirms payment; no cash is handled.`)}</small>` : ""}
+      <small>${t(`Partagez ce code avec votre proche uniquement à la remise. ${MARQUE} ne vous le demandera jamais, ni par appel ni par message.`,`Share this code with your recipient only at handover. ${MARQUE} will never ask you for it, by call or by message.`)}</small>
+      ${o.paiement === "a_la_livraison" ? `<small class="omRappel">${t(`À l’arrivée, ${amount(o)} sont payés par Orange Money au numéro marchand ${MARQUE}. Le livreur remet les courses dès que ${MARQUE} confirme le paiement : il ne touche jamais d’argent liquide.`, `On arrival, ${amount(o)} is paid by Orange Money to the ${MARQUE} merchant number. The driver hands over once ${MARQUE} confirms payment; no cash is handled.`)}</small>` : ""}
     </div>`;
   if (
     o.retard &&
@@ -1440,7 +1521,7 @@ function order() {
     <label>${t("Détails (facultatif)", "Details (optional)")}<input name="detail" maxlength="300" autocomplete="off" autocapitalize="sentences" placeholder="${t("Il manque le bidon d’huile", "The oil container is missing")}"></label>
     <label class="photoAjout">${icon("camera")}<span>${t("Ajouter une photo (facultatif)", "Add a photo (optional)")}</span><input type="file" name="photoSignalement" accept="image/*"></label>`,
     t("Envoyer", "Send")) + `<small class="promesse">${t("Nous vous répondons sous 24 h : remboursement ou nouvelle livraison.", "We reply within 24 h: refund or new delivery.")}</small>`;
-  const waUrl = "https://wa.me/19295419405?text=" + encodeURIComponent(t("Bonjour Dokkal, j’ai besoin d’aide concernant ma commande ", "Hello Dokkal, I need help with my order ") + o.number + ".");
+  const waUrl = "https://wa.me/19295419405?text=" + encodeURIComponent(t(`Bonjour ${MARQUE}, j’ai besoin d’aide concernant ma commande `, `Hello ${MARQUE}, I need help with my order `) + o.number + ".");
   const who = nickname(o.person);
   const message = done && typeof o.remise==="string" && Number.isFinite(Date.parse(o.remise)) && who
     ? e(who) + t(" a bien reçu ses courses à ", " received their groceries in ") + city + "."
@@ -1450,15 +1531,15 @@ function order() {
     ? t("Votre commande est en route","Your order is on its way") : t("Suivi de commande","Order tracking");
   // En cours : la progression d'abord (code de remise au-dessus pendant la livraison), les vocaux repliés plus bas.
   const aPayerHaut = o.status === "awaiting_payment";
-  const apercu = orderOverview(o,true) + (aPayerHaut ? b("pay", o.currency === "GNF" ? t("Payer avec Orange Money", "Pay with Orange Money") : t("Paiement de test", "Test payment"), "wide payerHaut") : "");
-  const alertes = o.status==="confirmed" && !s.alertChoice && !s.notify ? `<div class="entryHint"><strong>${t("Suivre ma commande","Track my order")}</strong><p>${t("Afficher les alertes dans Dokkal à l’ouverture de l’application.","Show in-app updates when you open Dokkal.")}</p>${b("alertChoice:yes",t("Activer les alertes","Enable alerts"))}${link("alertChoice:later",t("Plus tard","Later"))}</div>` : "";
+  const apercu = orderOverview(o,true) + (aPayerHaut ? b("pay", o.currency === "GNF" ? t("Payer avec Orange Money", "Pay with Orange Money") : api ? t("Payer ", "Pay ") + amount(o) : t("Paiement de test", "Test payment"), "wide payerHaut") : "");
+  const alertes = o.status==="confirmed" && !s.alertChoice && !s.notify ? `<div class="entryHint"><strong>${t("Suivre ma commande","Track my order")}</strong><p>${t(`Afficher les alertes dans ${MARQUE} à l’ouverture de l’application.`,`Show in-app updates when you open ${MARQUE}.`)}</p>${b("alertChoice:yes",t("Activer les alertes","Enable alerts"))}${link("alertChoice:later",t("Plus tard","Later"))}</div>` : "";
   const contenu = o.items ? `<div class="orderContents">${summary(o.items)}</div>` : "";
   return (
     heading(title,"orders") +
     etatHero(o, stage, done, message) +
     resumeArgent(o) +
     argentCommande(o).dossiers.map((r) => dossierRemboursement(r, o)).join("") +
-    `<article class="orderCard orderDetail">${done ? `${apercu}${alertes}${handover}${voix(o, done, stage)}${noter}
+    `<article class="orderCard orderDetail">${done ? `${apercu}${alertes}${handover}${photoLivraison(o, done)}${voix(o, done, stage)}${noter}
       ${o.items && Object.keys(o.items).length ? `<p class="deliveryCount">${t("Articles commandés","Items ordered")} · ${Object.values(o.items).reduce((sum,v)=>sum+Number(v.quantity??v),0)}</p>` : ""}
       ${again}
       <details class="etapesFinies"><summary>${icon("check")}${t("Étapes terminées", "Steps completed")}<span>${t("Voir", "View")}</span></summary>${trackingSteps(o,stage,done,paid)}</details>
@@ -1516,14 +1597,14 @@ function account() {
     <div class="identityCard">
       <div class="identityName">
         <span class="monogram">${connected && s.profile ? initials(name) : icon("account")}</span>
-        <div><h2>${connected ? e(name) : t("Bienvenue chez Dokkal","Welcome to Dokkal")}</h2>
+        <div><h2>${connected ? e(name) : t(`Bienvenue chez ${MARQUE}`,`Welcome to ${MARQUE}`)}</h2>
         ${connected ? (contact ? `<small>${e(contact)}</small>` : "")
           : `<small>${t("Retrouvez vos destinataires, vos favoris et vos commandes.","Find your recipients, favorites and orders.")}</small>`}
         </div>
       </div>
       ${connected ? `<div class="compteChiffres">
         <button type="button" data-action="orders"><strong>${s.orders.filter(delivered).length}</strong><small>${t("livrées","delivered")}</small></button>
-        <button type="button" data-action="parrainage"><strong>${money(s.parrain?.gagne || 0)}</strong><small>${t("de crédit","credit")}</small></button>
+        <button type="button" data-action="parrainage"><strong>${money(s.parrain?.disponible ?? s.parrain?.gagne ?? 0)}</strong><small>${t("de crédit","credit")}</small></button>
         <button type="button" data-action="people"><strong>${s.people.length}</strong><small>${s.people.length > 1 ? t("destinataires","recipients") : t("destinataire","recipient")}</small></button>
       </div>` : b("login",t("Se connecter ou créer un compte","Sign in or create an account"))}
     </div>
@@ -1532,6 +1613,7 @@ function account() {
       row("people","people",t("Mes destinataires","Recipients"),count(s.people.length,t("destinataire","recipient"),t("destinataires","recipients"))) +
       row("favorites","heart",t("Mes favoris","Favorites"),count(s.fav.length,t("produit","product"),t("produits","products"))) +
       row("demandes","search",t("Mes demandes de produits","My product requests"),count(s.demandes.length,t("demande","request"),t("demandes","requests"))) +
+      (usaVisible ? row("usaListe","globe",t("Mes achats des États-Unis","My US purchases"),count(s.achats.length,t("achat","purchase"),t("achats","purchases"))) : "") +
       row("parrainage","gift",t("Inviter un ami","Invite a friend"),money(prime(s.iso)).replace(/,00(?=\D|$)/, "") + t(" offerts"," off")))}
     ${group(t("Préférences","Preferences"),
       (api && !token ? row("login","alerts","Notifications",t("Se connecter","Sign in")) :
@@ -1564,8 +1646,26 @@ const ongletsLegal = (actif) => `<div class="ongletsLegal">${PAGES_LEGALES
 const demoLegal = () => api ? "" : `<p class="legalDemo">${t("Démo : rien n’est débité ni livré. Ces textes s’appliqueront à l’ouverture.", "Demo: nothing is charged or delivered. These terms will apply at launch.")}</p>`;
 const famille = () => ({ t, e, money, heading, b, link, date });
 const views = {
-  parrainage: () => parrainage(famille(), s),
+  parrainage: () => {
+    if (!api || s.parrain?.serveur) return parrainage(famille(), s);
+    if (token && !parrainageEnCours) {
+      parrainageEnCours = true;
+      // Arrivée par la connexion : lire le serveur une fois ; en cas d'échec, retour au compte avec le message (pas de boucle).
+      queueMicrotask(async () => {
+        try { await chargerParrainage(); }
+        catch (err) { if (page === "parrainage") page = "account"; notice(err.message, "erreur"); }
+        finally { parrainageEnCours = false; }
+        render();
+      });
+    }
+    return heading(t("Inviter un ami", "Invite a friend")) + `<p class="chargement" role="status">${t("Chargement de votre code…", "Loading your code…")}</p>`;
+  },
   demande: demandePage,
+  usa: () => pageUS({ ...ctxUS(), retour: s.achats.length ? "usaListe" : "shop" }, brouillon, enregistreur?.state === "recording"),
+  usaListe: () => listeUS(ctxUS(), s.achats),
+  usaDevis: () => devisUS(ctxUS(), achatCourant()),
+  usaPaiement: () => paiementOMUS(ctxUS(), achatCourant(), omUS),
+  usaSuivi: () => suiviUS(ctxUS(), achatCourant(), s.achats),
   demandes: demandesPage,
   signaler: signalerPage,
   shop,
@@ -1621,7 +1721,11 @@ const views = {
     ) +
     "</p>" +
     (s.alerts
-      .map((a) => `<article>${e(a.numero)} · ${status(a.etat)}</article>`)
+      // Serveur : { id: "DEBZ-1002/in_delivery", numero, titre, texte } ; démo : { numero, etat }.
+      .map((a) => {
+        const etat = a.etat || (a.numero ? String(a.id || "").split("/")[1] : "");
+        return `<article>${etat ? `${e(a.numero)} · ${status(etat)}` : e(a.texte || a.titre || "")}</article>`;
+      })
       .join("") || `<div class="videAccueil"><span>${icon("alerts")}</span><h2>${t("Aucune alerte pour l’instant", "No alerts yet")}</h2><p>${t("Vous verrez ici chaque étape de vos livraisons.", "You will see every delivery step here.")}</p></div>`),
   terms: () =>
     heading(t("Confidentialité et conditions","Privacy and terms")) + ongletsLegal("terms") + demoLegal() +
@@ -1677,8 +1781,8 @@ const views = {
       [t("Mon destinataire doit-il payer ?", "Does my recipient pay?"), t("Non, tout est payé à la commande. Il donne seulement le code de remise au livreur. Seule exception : si vous avez choisi de payer à la livraison par Orange Money.", "No, everything is paid when you order. They only give the handover code to the driver. Only exception: if you chose to pay on delivery with Orange Money.")],
       [t("Comment vérifier la remise ?", "How is delivery verified?"), t("Votre destinataire reçoit un code par message vocal. Il le donne au livreur seulement quand il a tout reçu. Vous recevez ensuite la photo de la livraison.", "Your recipient gets a code by voice message and gives it to the driver only once everything is received. You then get the delivery photo.")],
       [t("Il manque un article ou un produit est abîmé ?", "An item is missing or damaged?"), t("Ouvrez la commande et touchez « Signaler ». Nous répondons sous 24 h : remboursement ou nouvelle livraison.", "Open the order and tap “Report”. We reply within 24 hours: refund or new delivery.")],
-      [t("Quelqu’un m’appelle ou m’écrit au nom de Dokkal ?", "Someone calls or writes to me on behalf of Dokkal?"), t("Dokkal ne vous demandera jamais le code de remise, votre code de connexion ni un paiement par message. Notre seul numéro WhatsApp est le +1 929 541 9405. En cas de doute, ne répondez pas et écrivez-nous depuis l’application.", "Dokkal will never ask you for the handover code, your sign-in code or a payment by message. Our only WhatsApp number is +1 929 541 9405. If in doubt, do not reply and message us from the app.")],
-      [t("Mes données sont-elles protégées ?", "Is my data protected?"), t("Vos reçus et les photos de livraison sont privés : seuls vous et l’équipe Dokkal les voient. Vous pouvez télécharger ou supprimer vos données dans Compte, Confidentialité et conditions.", "Receipts and delivery photos are private: only you and the Dokkal team can see them. You can download or delete your data in Account, Privacy and terms.")],
+      [t(`Quelqu’un m’appelle ou m’écrit au nom de ${MARQUE} ?`, `Someone calls or writes to me on behalf of ${MARQUE}?`), t(`${MARQUE} ne vous demandera jamais le code de remise, votre code de connexion ni un paiement par message. Notre seul numéro WhatsApp est le +1 929 541 9405. En cas de doute, ne répondez pas et écrivez-nous depuis l’application.`, `${MARQUE} will never ask you for the handover code, your sign-in code or a payment by message. Our only WhatsApp number is +1 929 541 9405. If in doubt, do not reply and message us from the app.`)],
+      [t("Mes données sont-elles protégées ?", "Is my data protected?"), t(`Vos reçus et les photos de livraison sont privés : seuls vous et l’équipe ${MARQUE} les voient. Vous pouvez télécharger ou supprimer vos données dans Compte, Confidentialité et conditions.`, `Receipts and delivery photos are private: only you and the ${MARQUE} team can see them. You can download or delete your data in Account, Privacy and terms.`)],
     ].map(([q, r]) => `<details class="faq"><summary>${q}</summary><p>${r}</p></details>`).join(""),
   pay: () => s.orders[index].currency === "GNF" ? orangeMoney(s.orders[index]) : paiementCarte(s.orders[index]),
 };
@@ -1686,17 +1790,23 @@ const views = {
 function paiementCarte(o) {
   const n = Object.values(o.items || {}).reduce((a, v) => a + Number(v.quantity ?? v), 0);
   const who = nickname(o.person) || city;
+  // Même découpage qu'au panier : articles + livraison du quartier. Quartier inconnu : « Incluse ».
+  const zone = zones.find((z) => z.district === o.person?.quartier);
+  const frais = zone && Number.isSafeInteger(zone.fee_cents) && zone.fee_cents <= o.total_cents ? zone.fee_cents : null;
   return heading(t("Paiement", "Payment"), "order") +
     `<article class="paiementCarte">
       <p class="securise">${icon("lock")}${t("Paiement sécurisé", "Secure payment")}</p>
       <div class="recap">
-        <div><span>${n} ${n > 1 ? t("articles", "items") : t("article", "item")} ${t("pour", "for")} ${e(who)}</span><span>${amount(o)}</span></div>
-        <div><span>${t("Livraison à la porte, à Mamou", "Door delivery in Mamou")}</span><span>${t("Incluse", "Included")}</span></div>
+        <div><span>${n ? `${n} ${n > 1 ? t("articles", "items") : t("article", "item")} ${t("pour", "for")} ${e(who)}` : t("Commande ", "Order ") + e(o.number)}</span><span>${frais == null ? amount(o) : money(o.total_cents - frais, o.currency || "USD")}</span></div>
+        <div><span>${t("Livraison à la porte, à Mamou", "Door delivery in Mamou")}</span><span>${frais == null ? t("Incluse", "Included") : frais ? money(frais, o.currency || "USD") : t("Offerte", "Free")}</span></div>
         <div class="recapTotal"><span>${t("Total", "Total")}</span><strong>${amount(o)}</strong></div>
       </div>
       <p class="moyens">${icon("card")}${t("Carte bancaire · Visa, Mastercard", "Card · Visa, Mastercard")}</p>
-      ${form("simulate", consent(t("Je confirme le paiement fictif.", "I confirm this simulated payment.")), t("Payer ", "Pay ") + amount(o))}
-      <small class="demoNote">${t("Démo : aucune carte requise, aucun débit réel.", "Demo: no card needed, no real charge.")}</small>
+      ${api
+        ? `<form data-action="stripe"><button class="wide" aria-describedby="paiementNote">${t("Payer ", "Pay ") + amount(o)}</button></form>` +
+          `<small class="paiementNote" id="paiementNote">${t(`Vous passez sur la page de paiement sécurisée de Stripe, puis vous revenez sur ${MARQUE}. ${MARQUE} ne voit jamais le numéro de votre carte.`, `You go to Stripe’s secure payment page, then come back to ${MARQUE}. ${MARQUE} never sees your card number.`)}</small>`
+        : form("simulate", consent(t("Je confirme le paiement fictif.", "I confirm this simulated payment.")), t("Payer ", "Pay ") + amount(o)) +
+          `<small class="demoNote">${t("Démo : aucune carte requise, aucun débit réel.", "Demo: no card needed, no real charge.")}</small>`}
     </article>
     <section class="ensuite"><h3>${t("Et ensuite ?", "What happens next?")}</h3><ol>
       <li><span>${icon("cart")}</span>${t("Nous achetons vos courses au marché de Mamou.", "We buy your groceries at the Mamou market.")}</li>
@@ -1704,7 +1814,7 @@ function paiementCarte(o) {
       <li><span>${icon("camera")}</span>${t("Vous recevez la photo, le code et le merci.", "You get the photo, the code and the thank-you.")}</li>
     </ol></section>`;
 }
-// Paiement Orange Money (démo) : Dokkal ne voit jamais le code secret, il se tape sur le téléphone du client.
+// Paiement Orange Money (démo) : DEBZ ne voit jamais le code secret, il se tape sur le téléphone du client.
 const omLogo = `<span class="omLogo" aria-hidden="true">OM</span>`;
 let omNumero = "";
 function orangeMoney(o) {
@@ -1713,7 +1823,7 @@ function orangeMoney(o) {
       `<article class="omCarte">${omLogo}
         <p>${t(`Une demande de paiement de <strong>${amount(o)}</strong> a été envoyée au <strong>+224 ${e(omNumero.replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4"))}</strong>.`, `A payment request for <strong>${amount(o)}</strong> was sent to <strong>+224 ${e(omNumero.replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4"))}</strong>.`)}</p>
         <ol class="omEtapes"><li>${t("Regardez votre téléphone", "Check your phone")}</li><li>${t("Tapez votre code secret Orange Money", "Enter your Orange Money PIN")}</li><li>${t("La commande passe à « Payée » toute seule", "The order switches to “Paid” by itself")}</li></ol>
-        <small>${t("Dokkal ne voit jamais votre code secret.", "Dokkal never sees your PIN.")}</small>
+        <small>${t(`${MARQUE} ne voit jamais votre code secret.`, `${MARQUE} never sees your PIN.`)}</small>
         ${b("omValide", t("Démo · Simuler la validation", "Demo · Simulate confirmation"), "wide")}
         ${link("omRenvoyer", t("Je n’ai rien reçu · Renvoyer la demande", "Nothing received · Send again"))}
         ${b("omAnnule", t("Changer de numéro", "Change number"), "link")}
@@ -1725,7 +1835,7 @@ function orangeMoney(o) {
       ${form("omPay", `<label>${t("Numéro Orange Money", "Orange Money number")}<span class="guineaPhone"><span>+224</span><input required name="om" type="tel" inputmode="numeric" placeholder="620 00 00 00" pattern="6[0-9]{8}" autocomplete="tel-national"></span></label>`, t("Payer maintenant", "Pay now"))}
       <div class="omOu"><span>${t("ou", "or")}</span></div>
       ${b("omLater", t("Payer à la livraison par Orange Money", "Pay on delivery with Orange Money"), "wide soft")}
-      <small>${t("À la livraison, votre proche paie par Orange Money au numéro marchand Dokkal. Le livreur ne transporte jamais d’argent liquide. Démo : aucun paiement réel.", "On delivery, your relative pays by Orange Money to the Dokkal merchant number. The driver never carries cash. Demo: no real payment.")}</small>
+      <small>${t(`À la livraison, votre proche paie par Orange Money au numéro marchand ${MARQUE}. Le livreur ne transporte jamais d’argent liquide. Démo : aucun paiement réel.`, `On delivery, your relative pays by Orange Money to the ${MARQUE} merchant number. The driver never carries cash. Demo: no real payment.`)}</small>
     </article>`;
 }
 const nomPays = (code) => { const p = paysDe(code); return t(p[1], p[3]); };
@@ -1741,7 +1851,7 @@ function preferencesMenu() {
   const guinee = PAYS.filter((p) => p[0] === "GN");
   const listes = fixed
     ? `<div class="paysListe">${PAYS.filter((p) => p[0] === s.pays).map(ligne).join("")}</div>
-       <p>${api ? t("Pilote disponible en USD uniquement.", "USD only in this pilot.") : t("Pays et devise du devis en cours.", "Country and currency of this quote.")}</p>`
+       <p>${api ? t("Pendant l’essai, les prix sont en dollars américains.", "During the trial, prices are in US dollars.") : t("Pays et devise du devis en cours.", "Country and currency of this quote.")}</p>`
     : `<div class="paysListe deuxColonnes" role="radiogroup" aria-label="${t("Pays", "Country")}">${diaspora.map(ligne).join("")}</div>
        <h3 class="paysTitre">${t("Vous vivez en Guinée ?", "Living in Guinea?")}</h3>
        <div class="paysListe">${guinee.map(ligne).join("")}</div>`;
@@ -1835,7 +1945,78 @@ function typographie(racine) {
     if (v !== n.nodeValue) n.nodeValue = v;
   }
 }
+// Animations (accord du fondateur, 28/12/2026). Le rendu reste synchrone ; on anime après coup, avec
+// l'API d'animation du navigateur, seulement quand l'écran change et jamais si le téléphone demande moins de mouvement.
+let pageAffichee = null, photoTouchee = null, boutonTouche = null, vol = null, volsEnCours = 0;
+const calme = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function render(y = 0) {
+  const avant = pageAffichee;
+  renderInterne(y);
+  const v = vol; vol = null;
+  if (v) lancerVol(v);
+  pageAffichee = page;
+  const depart = photoTouchee; photoTouchee = null;
+  if (avant === null || avant === page || calme() || entryPages.includes(page) || !main.animate) return;
+  const entree = { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" };
+  const photo = page === "detail" && depart ? main.querySelector(".detail .detailPhoto img") : null;
+  if (photo) {
+    // La photo du produit grandit depuis la carte touchée jusqu'à sa place dans la fiche.
+    const fin = photo.getBoundingClientRect();
+    if (fin.width && depart.width) {
+      const dx = depart.left - fin.left, dy = depart.top - fin.top, k = depart.width / fin.width;
+      photo.animate([{ transform: `translate(${dx}px,${dy}px) scale(${k})`, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }],
+        { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+    main.querySelectorAll(".detail > :not(.detailPhoto)").forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { ...entree, delay: 60, fill: "backwards" }));
+    return;
+  }
+  main.querySelector(".screen")?.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], entree);
+}
+// La photo de la carte touchée sert de point de départ à l'ouverture de la fiche.
+document.addEventListener("click", (ev) => {
+  const carte = ev.target.closest?.('[data-action^="detail:"]');
+  photoTouchee = carte?.querySelector("img")?.getBoundingClientRect() || null;
+  boutonTouche = ev.target.closest?.('[data-action^="add:"]')?.getBoundingClientRect() || null;
+}, true);
+// Ajout au panier (28/12/2026) : une petite pastille avec la photo du produit saute en arc du bouton
+// touché jusqu'au panier du menu ; le chiffre et le total du panier changent à son arrivée.
+function rebondirPanier() {
+  const panier = document.querySelector('nav [data-action="cart"]');
+  if (!panier || calme() || !panier.animate) return;
+  panier.querySelector("svg")?.animate([{ transform: "none" }, { transform: "rotate(-12deg)", offset: .25 }, { transform: "rotate(9deg)", offset: .55 }, { transform: "rotate(-4deg)", offset: .8 }, { transform: "none" }], { duration: 550, easing: "ease-out" });
+  panier.querySelector("sup")?.animate([{ transform: "none" }, { transform: "scale(1.45)", offset: .3 }, { transform: "scale(.9)", offset: .6 }, { transform: "none" }], { duration: 500, easing: "ease-out" });
+}
+function lancerVol(v) {
+  const panier = document.querySelector('nav [data-action="cart"]'), icone = panier?.querySelector("svg");
+  const b = icone?.getBoundingClientRect();
+  if (!b?.width) return rebondirPanier();
+  const sup = panier.querySelector("sup"), totalNav = panier.querySelector(".navTotal");
+  const nouveauN = sup?.textContent, nouveauTotal = totalNav?.textContent;
+  if (sup) { sup.textContent = v.n; sup.hidden = !v.n; }
+  if (totalNav) totalNav.textContent = v.n ? v.total : t("Panier", "Cart");
+  const a = v.depart, x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+  const x1 = (x0 + x2) / 2, y1 = Math.min(y0, y2) - 90;
+  const el = document.createElement("div");
+  el.className = "pastilleVol";
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<img src="${v.p.images?.length ? e(v.p.images[0]) + ".webp" : "icon.svg"}" alt="">`;
+  document.body.append(el);
+  volsEnCours++;
+  const etapes = [];
+  for (let i = 0; i <= 12; i++) {
+    const k = i / 12, u = 1 - k, x = u * u * x0 + 2 * u * k * x1 + k * k * x2, y = u * u * y0 + 2 * u * k * y1 + k * k * y2;
+    etapes.push({ transform: `translate(${x - 15}px,${y - 15}px) scale(${i === 0 ? .6 : 1 - .55 * k * k})`, opacity: i === 12 ? .5 : 1 });
+  }
+  const anim = el.animate(etapes, { duration: 480, easing: "cubic-bezier(.4,0,.7,1)" });
+  anim.onfinish = anim.oncancel = () => {
+    el.remove(); volsEnCours--;
+    if (sup?.isConnected) { sup.hidden = false; sup.textContent = nouveauN; }
+    if (totalNav?.isConnected) totalNav.textContent = nouveauTotal;
+    rebondirPanier();
+  };
+}
+function renderInterne(y = 0) {
+  if (photoVue && (page !== "order" || s.orders[index]?.number !== photoVue.numero)) oublierPhoto();
   if (reprendreDevis && page === "address" && (api ? token : s.profile)) {
     reprendreDevis = false;
     const d = { ...address, surprise: address.surprise ? "on" : "", save: enregistrerProche ? "on" : "" };
@@ -1875,19 +2056,20 @@ function render(y = 0) {
       ? "cart"
       : ["order", "pay", "signaler"].includes(page)
         ? "orders"
+        : ["usaListe", "usaDevis", "usaPaiement", "usaSuivi"].includes(page)
+          ? "shop"
         : ["detail", "demande"].includes(page)
           ? "products"
-          : ["choose","newRecipient"].includes(page) ? "shop" : tabs[page]
+          : ["choose","newRecipient","usa"].includes(page) ? "shop" : tabs[page]
             ? page
             : "account";
   main.className = "";
-  if (page === "cart") toast.classList.remove("visible");
   main.dataset.page = page;
-  const homeHeader = page === "shop" ? `<header><button class="brand" data-action="shop" aria-label="${t("Accueil Dokkal", "Dokkal home")}"><img src="dokkal-entete.svg" alt="Dokkal"></button><small>${api ? t("Pilote", "Pilot") : t("Démo", "Demo")}</small>
+  const homeHeader = page === "shop" ? `<header><button class="brand" data-action="shop" aria-label="${t(`Accueil ${MARQUE}`, `${MARQUE} home`)}"><img src="debz-entete.svg" alt="${MARQUE}"></button>${api ? "" : `<small>${t("Démo", "Demo")}</small>`}
   <button type="button" popovertarget="preferences" class="currency pastille" aria-label="${t("Pays, langue et devise","Country, language and currency")} · ${e(nomPays(s.pays))} · ${t("Français","English")} · ${s.iso}" data-action="settings">
     ${drapeau(s.pays)}${s.iso} ${icon("chevron")}
   </button></header>` : "";
-  const rebondFait = rebond; rebond = false;
+  const rebondFait = rebond; rebond = false; popId = dernierAjout; dernierAjout = null;
   main.innerHTML = `${homeHeader}${["shop","account","profile"].includes(page) ? preferencesMenu() : ""}
  ${progress < 0 || (page === "cart" && !total()) ? "" : `<div class="progress">${[tabs.cart, t("Destinataire", "Recipient"), t("Vérification", "Review"), t("Paiement", "Payment")].map((v, i) => `<span class="${i <= progress ? "done" : ""}${i === progress ? " actuel" : ""}">${i + 1}.<b>&nbsp;${v}</b></span>`).join("")}</div>`}
  <div id="network" role="status"></div><div class="screen">${views[page]()}</div><nav aria-label="Navigation">${Object.entries(
@@ -1895,7 +2077,9 @@ function render(y = 0) {
  )
    .map(
      ([k, v]) =>
-       `<button data-action="${k}" ${k === active ? 'aria-current="page"' : ""}>${icon(k)}${k === "cart" && count ? `<sup class="${rebondFait ? "rebond" : ""}">${count}</sup>` : ""}${v}</button>`,
+       k === "cart" && count && money(total()).length <= 9
+        ? `<button data-action="${k}" class="panierTotal${rebondFait ? " rebond" : ""}" ${k === active ? 'aria-current="page"' : ""} aria-label="${v} · ${count} ${count > 1 ? t("articles", "items") : t("article", "item")} · ${money(total())}">${icon(k)}<sup class="${rebondFait ? "rebond" : ""}">${count}</sup><span class="navTotal">${money(total())}</span></button>`
+        : `<button data-action="${k}" ${k === active ? 'aria-current="page"' : ""}>${icon(k)}${k === "cart" && count ? `<sup class="${rebondFait ? "rebond" : ""}">${count}</sup>` : ""}${v}</button>`,
    )
    .join("")}</nav>`;
   const activeFilter = main.querySelector('.filters [aria-pressed="true"]');
@@ -2058,6 +2242,46 @@ async function action(id, d = {}) {
       await go("products");
       category = "fav";
       break;
+    case "usa":
+    case "usaListe":
+    case "usaEntree":
+      if (!usaVisible) break;
+      if (cmd === "usaListe" || (cmd === "usaEntree" && s.achats.length)) { page = "usaListe"; break; }
+      brouillon = brouillonUS(); page = "usa"; break;
+    case "usaQte": garderBrouillon(); brouillon.quantite = Math.max(1, Math.min(5, (Number(brouillon.quantite) || 1) + Number(arg))); y = scrollY; break;
+    case "usaWhatsApp": garderBrouillon(); window.open(`https://wa.me/${WHATSAPP_DEBZ}?text=${encodeURIComponent(messageWhatsAppUS(t, brouillon))}`, "_blank", "noopener"); y = scrollY; break;
+    case "usaEnvoyer": {
+      if (!(d.quoi || "").trim() && !(d.lien || "").trim() && !brouillon.photo && !brouillon.vocal)
+        throw Error(t("Ajoutez une photo de l’article, ou dites-le au micro.", "Add a photo of the item, or say it out loud."));
+      // Mode réel : pas encore de route serveur, la demande part sur WhatsApp (aucun faux prix ni faux paiement).
+      if (api) {
+        garderBrouillon();
+        window.open(`https://wa.me/${WHATSAPP_DEBZ}?text=${encodeURIComponent(messageWhatsAppUS(t, { ...brouillon, ...d }))}`, "_blank", "noopener");
+        s.achats.unshift({ ...nouvelAchat(d, brouillon, uuid, await miniature(brouillon.photo)), statut: "whatsapp" });
+        brouillon = brouillonUS();
+        notice(t("WhatsApp s’ouvre avec votre demande. Envoyez le message, puis la photo : notre équipe vous répond là-bas avec le prix.", "WhatsApp opens with your request. Send the message, then the photo: our team replies there with the price."));
+        page = "usaListe";
+        break;
+      }
+      s.achats.unshift(nouvelAchat(d, brouillon, uuid, await miniature(brouillon.photo)));
+      brouillon = brouillonUS();
+      notice(t("Demande envoyée. Votre prix arrive sous 24 h.", "Request sent. Your price arrives within 24 h."));
+      page = "usaListe";
+      break;
+    }
+    case "usaSimDevis": { const a = s.achats.find((x) => x.id === arg); if (a) { a.devis = devisDemo(a); a.statut = "devis"; } y = scrollY; break; }
+    case "usaDevis": achatUS = arg; page = "usaDevis"; break;
+    case "usaRefuser": { const a = s.achats.find((x) => x.id === arg); if (a) a.statut = "refuse"; page = "usaListe"; break; }
+    case "usaAccepter": {
+      achatUS = arg; const a = achatCourant();
+      if (!a) { page = "usaListe"; break; }
+      if (d.moyen === "carte") { payerUS(a, "carte"); notice(t("Paiement par carte confirmé.", "Card payment confirmed.")); page = "usaSuivi"; break; }
+      omUS = ""; page = "usaPaiement"; break;
+    }
+    case "usaOM": omUS = String(d.om || "").replace(/\D/g, "").slice(0, 9).replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4"); y = 0; break;
+    case "usaOMValide": { const a = achatCourant(); if (a) payerUS(a, "om"); omUS = ""; notice(t("Paiement Orange Money confirmé.", "Orange Money payment confirmed.")); page = "usaSuivi"; break; }
+    case "usaSuivi": achatUS = arg; page = "usaSuivi"; break;
+    case "usaSimEtape": { const a = achatCourant(); if (a) etapeSuivante(a); y = scrollY; break; }
     case "demander":
       await verifierDemandes();
       brouillon = { quoi: query || "", quantite: "", proche: s.selectedPerson >= 0 && s.people[s.selectedPerson] ? String(s.selectedPerson) : "", vocal: null, vocalDuree: 0, photo: "" };
@@ -2083,7 +2307,7 @@ async function action(id, d = {}) {
           flux.getTracks().forEach((piste) => piste.stop());
           brouillon.vocal = new Blob(morceaux, { type: enregistreur?.mimeType || "audio/webm" });
           brouillon.vocalDuree = Math.round((Date.now() - debutVocal) / 1000);
-          if (enregistreur?.state === "inactive" && page === "demande" && !busy) { enregistreur = null; render(scrollY); }
+          if (enregistreur?.state === "inactive" && ["demande", "usa"].includes(page) && !busy) { enregistreur = null; render(scrollY); }
         };
         debutVocal = Date.now();
         enregistreur.start();
@@ -2121,12 +2345,23 @@ async function action(id, d = {}) {
         const r = await request("demandes", { ...nouvelle, proche: proche ? { surnom: nickname(proche), quartier: proche.quartier || "" } : null,
           vocal: brouillon.vocal ? await lireDataUrl(brouillon.vocal) : null, photo: brouillon.photo || null, langue: s.lang });
         s.demandes.unshift(r.demande || r);
-      } else s.demandes.unshift({ ...nouvelle, id: crypto.randomUUID().slice(0, 8), statut: "recherche", cree_le: new Date().toISOString(), vocal: !!brouillon.vocal, photo: !!brouillon.photo });
+      } else s.demandes.unshift({ ...nouvelle, id: uuid().slice(0, 8), statut: "recherche", cree_le: new Date().toISOString(), vocal: !!brouillon.vocal, photo: !!brouillon.photo });
       brouillon = { quoi: "", quantite: "", proche: "", vocal: null, vocalDuree: 0, photo: "" };
       notice(t("Demande envoyée. Notre équipe à Mamou vous répond sous 24 h.", "Request sent. Our team in Mamou replies within 24 h."));
       page = "demandes";
       break;
     }
+    case "parrainage":
+      if (api && !token) {
+        entryOrigin = page;
+        destination = "parrainage";
+        mode = "returning";
+        page = "login";
+        break;
+      }
+      if (api) await chargerParrainage();
+      page = "parrainage";
+      break;
     case "demandes":
       if (demandesEnLigne()) s.demandes = [...((await request("demandes")).demandes || []), ...s.demandes.filter((x) => x.statut === "whatsapp")];
       products = avecDemandes(products);
@@ -2177,8 +2412,15 @@ async function action(id, d = {}) {
         throw Error(t("Maximum 20 par article.", "Maximum 20 per item."));
       if (page === "cart" && cmd === "minus" && s.cart[p.id] === 1)
         return action("removeItem:" + i);
+      const totalAvant = money(total()), nAvant = Object.values(s.cart).reduce((a, q) => a + q, 0);
       change(s.cart, p.id, cmd === "add" ? 1 : -1);
-      if (cmd === "add" && page !== "cart") { ajoutToast(p); rebond = true; }
+      if (page !== "cart") dernierAjout = p.id;
+      if (cmd === "add" && page !== "cart") {
+        annoncerAjout(p);
+        if (boutonTouche && boutonTouche.bottom > 0 && boutonTouche.top < innerHeight && !calme() && document.body.animate && volsEnCours < 3) vol = { p, depart: boutonTouche, total: totalAvant, n: nAvant };
+        else rebond = true;
+      }
+      boutonTouche = null;
       y = scrollY;
       break;
     case "saveProfile":
@@ -2272,9 +2514,23 @@ async function action(id, d = {}) {
       return;
     // Exigé par Apple et Google : supprimer son compte depuis l'application, avec double confirmation.
     case "supprimerCompte":
-      if (!confirm(t("Supprimer votre compte Dokkal ? Vos destinataires, favoris et informations seront effacés. Les factures de vos commandes sont gardées, comme la loi l’exige.", "Delete your Dokkal account? Your recipients, favorites and details will be erased. Order invoices are kept, as the law requires."))) return;
+      if (!confirm(t(`Supprimer votre compte ${MARQUE} ? Vos destinataires, favoris et informations seront effacés. Les factures de vos commandes sont gardées, comme la loi l’exige.`, `Delete your ${MARQUE} account? Your recipients, favorites and details will be erased. Order invoices are kept, as the law requires.`))) return;
       if (!confirm(t("Dernière vérification : la suppression est définitive. Continuer ?", "Last check: deletion is permanent. Continue?"))) return;
-      if (api) return notice(t("La suppression en ligne arrive bientôt. En attendant, écrivez-nous sur WhatsApp : nous la faisons pour vous.", "Online deletion is coming soon. Meanwhile, message us on WhatsApp and we will do it for you."), "info");
+      if (api) {
+        // Lot B : POST /v1/compte/supprimer. 200 supprimé ; 202 commandes anonymisées, fin du traitement en attente ; 409 livraison en cours.
+        let r;
+        try {
+          r = await request("compte/supprimer", { accord: true });
+        } catch (err) {
+          if (err.status === 409) return notice(t("Une livraison est en cours. Vous pourrez supprimer votre compte après la remise.", "A delivery is in progress. You can delete your account after the handover."), "info");
+          throw err;
+        }
+        clear();
+        notice(r?.supprime
+          ? t("Votre compte a été supprimé.", "Your account has been deleted.")
+          : t("Votre demande est enregistrée. Vos commandes sont déjà sans nom ; la suppression sera terminée sous 30 jours.", "Your request is recorded. Your orders no longer carry your name; deletion will be completed within 30 days."));
+        break;
+      }
       clear();
       notice(t("Votre compte a été supprimé.", "Your account has been deleted."));
       break;
@@ -2433,21 +2689,31 @@ async function action(id, d = {}) {
         savedCart = null;
         quote = null;
         index = deja;
-        attempt = crypto.randomUUID();
+        attempt = uuid();
         page = "pay";
         notice(t("Cette commande vous attendait déjà : nous l’avons reprise, sans doublon.", "This order was already waiting: we picked it up, no duplicate."), "info");
         break;
       }
+      let reservee = null;
+      if (api) try {
+        reservee = await request("reserve", { buyer, version, quote: approved, jour: d.jour, accord: true });
+      } catch (err) {
+        // Jour complet (les places du livreur sont prises) : refus avant paiement. On actualise les jours, le panier reste.
+        if (err.status !== 409 || err.code !== "creneau_complet") throw err;
+        await loadCatalogue();
+        quote.dates = availableDays(quote.dates.filter((j) => j !== d.jour && catalogueDays.includes(j)));
+        if (!quote.dates.length) {
+          page = "cart";
+          render();
+          throw Error(t("Plus aucun jour de livraison libre pour le moment. Votre panier est gardé : réessayez plus tard ou écrivez-nous.", "No delivery day left for now. Your cart is kept: try again later or message us."));
+        }
+        render();
+        throw Error(t("Ce jour est complet. Choisissez un autre jour : votre panier est gardé.", "This day is full. Pick another day: your cart is kept."));
+      }
       const order = api
-        ? await request("reserve", {
-            buyer,
-            version,
-            quote: approved,
-            jour: d.jour,
-            accord: true,
-          })
+        ? reservee
         : {
-            number: "DOK-" + (1000 + s.orders.length + 1),
+            number: "DEBZ-" + (1000 + s.orders.length + 1),
             due_on: d.jour,
             total_cents: approved.total_cents,
             currency: s.iso,
@@ -2467,7 +2733,7 @@ async function action(id, d = {}) {
       address = { ...s.people[s.selectedPerson] };
       quote = null;
       index = 0;
-      attempt = crypto.randomUUID();
+      attempt = uuid();
       page = "pay";
       break;
     }
@@ -2508,7 +2774,7 @@ async function action(id, d = {}) {
       const nb = s.orders.reduce((n, x) => n + (x.remboursements || []).filter((r) => r.evenements).length, 0);
       const maintenant = new Date();
       (o.remboursements ??= []).unshift({
-        id: crypto.randomUUID().slice(0, 8), numero: "DOK-R-" + String(nb + 1).padStart(4, "0"), statut: "demande",
+        id: uuid().slice(0, 8), numero: "DEBZ-R-" + String(nb + 1).padStart(4, "0"), statut: "demande",
         motif: b0.motif, souhait: b0.souhait, detail: b0.detail.trim(), photo: !!b0.photo, carte: CARTE_DEMO,
         montant_cents: b0.souhait === "livrer" ? 0 : total_cents,
         lignes: detail.map((x) => { const l = lignes.find((y) => y.id === x.id); return { ...x, nom: l.p.nom, pack: l.pack?.nom || "" }; }),
@@ -2569,7 +2835,7 @@ async function action(id, d = {}) {
     case "rbPartager": {
       const r = (o.remboursements || []).find((x) => x.id === arg);
       if (!r) break;
-      const texte = `${t("Reçu de remboursement Dokkal", "Dokkal refund receipt")} ${r.numero} · ${t("commande", "order")} ${o.number} · ${money(r.montant_cents, o.currency)} · •••• ${r.carte || CARTE_DEMO} · ${quandRb(r.evenements.at(-1).le)}`;
+      const texte = `${t(`Reçu de remboursement ${MARQUE}`, `${MARQUE} refund receipt`)} ${r.numero} · ${t("commande", "order")} ${o.number} · ${money(r.montant_cents, o.currency)} · •••• ${r.carte || CARTE_DEMO} · ${quandRb(r.evenements.at(-1).le)}`;
       if (navigator.share) await navigator.share({ text: texte }).catch(() => {});
       else { await navigator.clipboard?.writeText(texte).catch(() => {}); notice(t("Reçu copié.", "Receipt copied."), "info"); }
       y = scrollY;
@@ -2579,7 +2845,7 @@ async function action(id, d = {}) {
       const donnees = { exporte_le: new Date().toISOString(), profil: s.profile, email: contact || s.email || "", telephone: s.telephone || "", pays: s.pays, langue: s.lang, devise: s.iso, destinataires: s.people, favoris: s.fav, commandes: s.orders };
       const lien = document.createElement("a");
       lien.href = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)], { type: "application/json" }));
-      lien.download = "dokkal-mes-donnees.json";
+      lien.download = `${MARQUE_DITE.toLowerCase()}-mes-donnees.json`;
       lien.click();
       setTimeout(() => URL.revokeObjectURL(lien.href), 2000);
       notice(t("Fichier téléchargé.", "File downloaded."));
@@ -2619,6 +2885,13 @@ async function action(id, d = {}) {
       page = "order";
       break;
       break;
+    case "photoVoir":
+      if (!api || !o) return;
+      await photoPrivee(o.number);
+      break;
+    case "photoMasquer":
+      oublierPhoto();
+      break;
     case "voix": {
       if (!api) { playAudio(`voix-${arg}.mp3`, "voix:" + arg); break; }
       if (o.voix?.[arg]?.url) {
@@ -2638,7 +2911,7 @@ async function action(id, d = {}) {
       break;
     case "payer":
       index = i;
-      attempt = crypto.randomUUID();
+      attempt = uuid();
       page = "pay";
       break;
     case "abandon": {
@@ -2650,7 +2923,7 @@ async function action(id, d = {}) {
     }
     case "order":
       if (Number.isInteger(i)) index = i;
-      attempt = crypto.randomUUID();
+      attempt = uuid();
       page = "order";
       break;
     case "restore":
@@ -2678,6 +2951,37 @@ async function action(id, d = {}) {
       break;
     case "hide":
       break;
+    case "stripe": {
+      if (!api || !o || o.currency === "GNF") return;
+      let r;
+      try {
+        r = await request("stripe", { numero: o.number });
+      } catch (err) {
+        if (err.status === 409 && err.code === "reservation_expiree") throw Error(t("Cette commande ne peut plus être payée en ligne : le délai de réservation est presque écoulé. Refaites-la depuis votre panier ou écrivez-nous.", "This order can no longer be paid online: the hold is almost over. Place it again from your cart or message us."));
+        // Autre 409 (« conflit ») : relire l'état du paiement avant de conclure (contrat lot C).
+        if (err.status === 409) {
+          const etat = (await request("paiement", { numero: o.number }).catch(() => null))?.state;
+          const suite = !etat ? "" : etat === "processing" ? "verification" : suitePaiement(etat);
+          await sync().catch(() => {});
+          // Revenir au suivi de la commande : le bouton « Payer » ne doit plus rester affiché.
+          const k = s.orders.findIndex((x) => x.number === o.number);
+          if (k >= 0) { index = k; page = "order"; }
+          render();
+          if (suite === "paye") return notice(t("Cette commande est déjà payée. Merci !", "This order is already paid. Thank you!"));
+          if (suite === "perdu") throw Error(t("Le délai de paiement est passé : rien n’a été débité. Refaites la commande depuis votre panier.", "The payment window has passed: nothing was charged. Place the order again from your cart."));
+          if (suite === "verification") return notice(t("Votre paiement est en cours de vérification. Vous le verrez ici dès qu’il est confirmé.", "Your payment is being checked. You will see it here as soon as it is confirmed."), "info");
+          throw Error(t("Le paiement n’a pas pu s’ouvrir. Réessayez dans un instant.", "Payment could not open. Please try again shortly."));
+        }
+        if (err.status === 503) throw Error(t("Le paiement est momentanément indisponible. Réessayez dans quelques minutes.", "Payment is temporarily unavailable. Please try again in a few minutes."));
+        throw err;
+      }
+      const url = pageStripe(r?.url);
+      if (!url) throw Error(t("Le paiement n’a pas pu s’ouvrir. Réessayez dans un instant.", "Payment could not open. Please try again shortly."));
+      const passage = preparerPassage({ refresh, contact, numero: o.number, lang: s.lang });
+      try { if (passage) sessionStorage.setItem(CLE_PASSAGE, passage); } catch {}
+      location.assign(url);
+      return;
+    }
     case "simulate":
     case "advance":
     case "cancel":
@@ -2697,24 +3001,36 @@ async function action(id, d = {}) {
         !confirm(t("Confirmer l’annulation ?", "Confirm cancellation?"))
       )
         return;
+      // Mode réel : seul Stripe encaisse, aucun paiement simulé possible.
+      if (api && cmd === "simulate") return;
       if (api) {
         const [path, body] = {
-          simulate: ["simuler", { accord: true }],
           cancel: ["annuler", d],
           delay: ["retard", { choix: arg }],
           rate: ["noter", { produits: +d.produits, livraison: +d.livraison }],
           report: [
             "signaler",
-            { ...d, cle: (attempt ||= crypto.randomUUID()) },
+            { ...d, cle: (attempt ||= uuid()) },
           ],
         }[cmd];
-        await request(path, { numero: o.number, ...body });
+        const reponse = await request(path, { numero: o.number, ...body });
+        // Mode réel : confirmer ce que le serveur a accepté (le serveur renvoie la commande à jour pour annuler et retard).
+        const annulee = reponse?.status === "cancelled";
+        const merci = {
+          report: t("Signalement envoyé. Réponse sous 24 h.", "Report sent. Reply within 24 h."),
+          rate: t("Merci pour votre avis !", "Thanks for your rating!"),
+          cancel: annulee ? t("Commande annulée. Si vous avez payé, le remboursement complet est en cours.", "Order cancelled. If you paid, the full refund is under way.")
+            : t("Demande d’annulation envoyée. Nous vous répondons sous 24 h.", "Cancellation request sent. We reply within 24 h."),
+          delay: annulee ? t("Commande annulée. Le remboursement complet est en cours.", "Order cancelled. The full refund is under way.")
+            : t("C’est noté : nous continuons la livraison.", "Noted: we keep delivering."),
+        }[cmd];
+        if (merci) notice(merci);
         page = "orders";
         render();
         await sync();
         index = s.orders.findIndex((x) => x.number === o.number);
         if (index < 0) break;
-        attempt = crypto.randomUUID();
+        attempt = uuid();
       } else {
         if (cmd === "rate") o.note = { ...d };
         else if (cmd === "report") {
@@ -2781,6 +3097,9 @@ main.onclick = (ev) => {
     run(() => action(id)).then(() => {
       if (id === "toggle" && el.isConnected) el.focus({preventScroll:true});
       if (id.startsWith("format:")) main.querySelector(`[data-action="${id}"]`)?.focus({preventScroll:true});
+      // Photo privée : le lecteur d'écran garde sa place sur le bouton qui remplace celui qu'on vient d'utiliser.
+      if (id === "photoVoir" || id === "photoMasquer")
+        main.querySelector(`[data-action="${id === "photoVoir" ? "photoMasquer" : "photoVoir"}"]`)?.focus({preventScroll:true});
     });
   }
 };
@@ -2896,7 +3215,7 @@ main.addEventListener("invalid", ev => {
 main.addEventListener("input", (ev) => { if (ev.target.name === "rbDetail" && signalBrouillon) signalBrouillon.detail = ev.target.value; });
 main.addEventListener("change", (ev) => {
   if (ev.target.name === "rbPhoto" && ev.target.files?.[0] && signalBrouillon) { run(async () => { signalBrouillon.photo = await photoDemande(ev.target.files[0]); render(scrollY); }); return; }
-  if (ev.target.name !== "demandePhoto" || !ev.target.files?.[0]) return;
+  if (!["demandePhoto", "usaPhoto"].includes(ev.target.name) || !ev.target.files?.[0]) return;
   garderBrouillon();
   run(async () => { brouillon.photo = await photoDemande(ev.target.files[0]); render(scrollY); });
 });
@@ -2940,6 +3259,66 @@ main.oninput = (ev) => {
   main.querySelector("#results").innerHTML = cards();
   support.position();
 };
+// Au retour de Stripe : reprendre la session gardée dans cet onglet, puis lire l'état du paiement sur le serveur.
+async function reprendrePaiement({ etat, numero }) {
+  let passage = null;
+  try {
+    passage = lirePassage(sessionStorage.getItem(CLE_PASSAGE), numero);
+    sessionStorage.removeItem(CLE_PASSAGE);
+  } catch {}
+  const versConnexion = () => {
+    entryOrigin = "shop";
+    destination = "orders";
+    mode = "returning";
+    page = "login";
+    notice(t("Reconnectez-vous pour voir l’état de votre paiement.", "Sign in again to see your payment status."), "info");
+  };
+  if (!passage) return versConnexion();
+  if (passage.lang) s.lang = passage.lang;
+  contact = passage.contact || "";
+  try {
+    const session = await request("renouveler", { refresh: passage.refresh }, false);
+    token = session.token;
+    refresh = session.refresh;
+    const { compte } = await request("compte");
+    if (!compte) throw Error();
+    s.profile = compte.nom || compte.full_name || "";
+  } catch {
+    token = refresh = "";
+    return versConnexion();
+  }
+  s.email = contact;
+  markEntered();
+  await sync();
+  const ouvrir = () => {
+    index = s.orders.findIndex((x) => x.number === numero);
+    page = index < 0 ? "orders" : "order";
+    if (index < 0) index = 0;
+  };
+  ouvrir();
+  if (etat === "annule") {
+    render();
+    if (s.orders[index]?.paiement === "paid" || s.orders[index]?.number !== numero) return;
+    return notice(t("Paiement annulé : rien n’a été débité. Vous pouvez payer tant que la commande est réservée.", "Payment cancelled: nothing was charged. You can pay while the order is still held."), "info");
+  }
+  const fin = Date.now() + ATTENTE_MAX_MS;
+  render();
+  for (;;) {
+    notice(t("Nous vérifions votre paiement…", "Checking your payment…"), "info");
+    const { state } = await request("paiement", { numero });
+    const suite = suitePaiement(state);
+    if (suite === "attendre" && Date.now() < fin) {
+      await new Promise((ok) => setTimeout(ok, ATTENTE_MS));
+      continue;
+    }
+    await sync();
+    ouvrir();
+    render();
+    if (suite === "paye") return notice(t("Paiement confirmé. Merci ! Nous préparons les courses.", "Payment confirmed. Thank you! We are getting the groceries ready."));
+    if (suite === "perdu") return notice(t("Le délai de paiement est passé : rien n’a été débité. Refaites la commande depuis votre panier.", "The payment window has passed: nothing was charged. Place the order again from your cart."), "erreur");
+    return notice(t("Votre paiement est en cours de vérification. Vous le verrez ici dès qu’il est confirmé.", "Your payment is being checked. You will see it here as soon as it is confirmed."), "info");
+  }
+}
 async function loadCatalogue() {
     catalogueFailed = true;
     verifierDemandes();
@@ -2964,4 +3343,5 @@ async function loadCatalogue() {
     catalogueFailed = false;
 }
 if (api) await run(loadCatalogue);
+if (retourPaiement) await run(() => reprendrePaiement(retourPaiement));
 render();

@@ -74,13 +74,26 @@ export function cancel(order) {
     ];
   order.status = "cancelled";
 }
+// Lignes figées renvoyées par le serveur : [{produit_id, quantite}] → { id: quantité }.
+// Un pack arrive une seule fois ; l'application le détaille elle-même.
+export function articlesDepuisLignes(lignes) {
+  if (!Array.isArray(lignes)) return null;
+  const items = {};
+  for (const l of lignes) {
+    const id = l?.produit_id, q = Number(l?.quantite);
+    if (typeof id === "string" && id && Number.isSafeInteger(q) && q > 0) items[id] = (items[id] || 0) + q;
+  }
+  return Object.keys(items).length ? items : null;
+}
+
 // The API owns status and totals. Only retain local details for the same session and order.
 export function mergeOrders(previous, latest) {
   return latest.map((order) => {
     const cached = previous.find((p) => p.number === order.number);
-    return cached
-      ? { items: cached.items, person: cached.person, ...order }
-      : order;
+    const items = order.items || articlesDepuisLignes(order.lignes) || cached?.items;
+    const merged = cached ? { person: cached.person, ...order } : { ...order };
+    if (items) merged.items = items;
+    return merged;
   });
 }
 

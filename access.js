@@ -4,9 +4,11 @@ export function steps(labels,current) {
   if(current<0)return "";
   return '<ol class="entrySteps">'+labels.map((label,i)=>`<li ${i===current?'aria-current="step"':""} class="${i<=current?"reached":""}">${esc(label)}</li>`).join("")+'</ol>';
 }
+// Code e-mail valable 10 minutes et nouvel envoi après 60 s : mêmes réglages que Supabase Auth (26/12/2026).
+export const VALIDITE_CODE_S = 600, ATTENTE_RENVOI_S = 60;
 export function clockState(sent,now=Date.now()){
   const age=Math.max(0,now-sent);
-  return {left:Math.max(0,120-Math.floor(age/1000)),wait:Math.max(0,30-Math.floor(age/1000))};
+  return {left:Math.max(0,VALIDITE_CODE_S-Math.floor(age/1000)),wait:Math.max(0,ATTENTE_RENVOI_S-Math.floor(age/1000))};
 }
 export function codeClock(root,sent,attempts,busy,t=french){
   const resend=root.querySelector('[data-action="resend"]');

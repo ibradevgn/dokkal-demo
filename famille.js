@@ -1,3 +1,4 @@
+import { MARQUE } from "./marque.js";
 // Parrainage : écran de la démo.
 // Les règles réelles (crédits, anti-abus) seront tenues par le serveur.
 // Voir CONTRAT_FRONT_BACK.md, section « Parrainage ».
@@ -11,7 +12,7 @@ const WA = "https://wa.me/?text=";
 // Code personnel lisible : 4 lettres du prénom + 3 signes. Stable une fois créé.
 export function codeParrain(s) {
   if (s.parrain?.code) return s.parrain.code;
-  const base = (s.profile || "Dokkal")
+  const base = (s.profile || `${MARQUE}`)
     .normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 4).padEnd(4, "X");
   const signes = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   const fin = Array.from(crypto.getRandomValues(new Uint8Array(3)), (n) => signes[n % signes.length]).join("");
@@ -23,8 +24,8 @@ export function messageParrain({ t, money }, s) {
   const code = codeParrain(s);
   const montant = money(prime(s.iso));
   return t(
-    `Je fais livrer les courses de ma famille à Mamou avec Dokkal. Avec mon code ${code}, ta première commande a ${montant} de réduction.`,
-    `I send groceries to my family in Mamou with Dokkal. Use my code ${code} to get ${montant} off your first order.`,
+    `Je fais livrer les courses de ma famille à Mamou avec ${MARQUE}. Avec mon code ${code}, ta première commande a ${montant} de réduction.`,
+    `I send groceries to my family in Mamou with ${MARQUE}. Use my code ${code} to get ${montant} off your first order.`,
   );
 }
 

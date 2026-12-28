@@ -13,7 +13,7 @@ main[data-page="driver"] {
   border-bottom: 1px solid var(--line);
 }
 [data-page="driver"] header img {
-  width: 85px;
+  width: 68px;
 }
 [data-page="driver"] header > span {
   border-left: 1px solid var(--line);
@@ -519,3 +519,29 @@ main[data-page="driver"] { --panel: var(--faint) }
 }
 .onRoad svg { grid-column:span 2; width:29px; height:29px }
 .onRoad strong { font-size:18px }
+
+/* Animations du livreur (28/12/2026, accord du fondateur) : écran de remise qui fête la livraison une fois, barre du gain du jour. */
+@media (prefers-reduced-motion: no-preference) {
+  main article.outcome.celebre { position: relative; overflow: hidden }
+  main article.outcome.celebre > svg:first-child { animation: livreurPop .55s .1s cubic-bezier(.2,.9,.3,1.4) both }
+  @keyframes livreurPop { from { transform: scale(.3) } }
+  main article.outcome.celebre::after { content: ""; position: absolute; left: 50%; top: 52px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%;
+    box-shadow: 0 -42px #58226E, 32px -28px #6FD9B4, 44px 8px #E3A500, 26px 38px #58226E, -16px 42px #6FD9B4, -42px 14px #E3A500, -36px -26px #58226E, 8px -50px #6FD9B4, 54px -12px #58226E, -54px -6px #6FD9B4;
+    animation: livreurFete 1.1s .3s ease-out both; pointer-events: none }
+  @keyframes livreurFete { from { transform: scale(.2); opacity: 1 } 70% { opacity: 1 } to { transform: scale(1.7); opacity: 0 } }
+  main article.outcome.celebre .gainGagne { animation: livreurGain .5s .2s cubic-bezier(.2,.9,.3,1.3) both; font-variant-numeric: tabular-nums }
+  @keyframes livreurGain { from { transform: scale(.85); opacity: 0 } }
+  main .gainJour .gainBarre i { animation: gainRemplit .8s .3s cubic-bezier(.2,.8,.2,1) both; transform-origin: left center }
+  @keyframes gainRemplit { from { transform: scaleX(0) } }
+}
+
+/* En-tête du livreur allégé (28/12/2026, accord du fondateur) : pastilles non nulles, « Ma caisse » en bas de la tournée. */
+.balance .rideChips { display:flex; flex-wrap:wrap; gap:8px; width:100% }
+.balance .rideChip { display:inline-flex; align-items:center; gap:4px; min-height:40px; width:auto; margin:0; padding:0 14px; border-radius:999px; border:1px solid #ffffff38; background:#ffffff14; color:#fff; font:600 14px var(--display) }
+.balance .rideChip strong { font-size:15px }
+.balance .rideChip.aAccepter { background:#98F5D4; border-color:#98F5D4; color:#33223B }
+.balance .rideChip[aria-pressed="true"] { box-shadow:0 0 0 2px #fff }
+.maCaisse { display:flex; align-items:center; gap:8px; margin:18px 0 8px; padding:12px 14px; border-radius:14px; background:#F5EDFA; color:#33223B; font-size:14px }
+.maCaisse svg { width:18px; height:18px; flex:none; color:#58226E }
+.maCaisse span { flex:1 }
+.maCaisse strong { font:700 15px var(--display); white-space:nowrap }

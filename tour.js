@@ -1,13 +1,14 @@
+import { MARQUE } from "./marque.js";
 import {accessError,accessDraft,busyMessage,codeClock,clockState,checkCodeTime} from "./access.js";
 import {driverEntry,accessPages,demoDriver,needsActivation,invitationStates,numeroLivreur,VERSION_REGLES} from "./driverEntry.js";
 import {cleanCode} from "./entry.js";
-import { modeApi, urlApi } from "./natif.js";
+import { modeApi, urlApi, uuid } from "./natif.js";
 import { next, demoAdvance } from "./model.js";
 import { esc, button, icon } from "./ui.js";
 const main = document.querySelector("main"),
   alert = document.querySelector("[role=alert]"),
   api = modeApi();
-import { dashboard, mission, support, historyDetail } from "./roundViews.js";
+import { dashboard, mission, support, historyDetail, gain } from "./roundViews.js";
 import {
   phase, actionable,
   closed,
@@ -28,7 +29,7 @@ let period = "all", filter = "active",
   stale = false;
 const drafts = new Map();
 // Ne conserver que le montant et les indices de produits cochés dans cet onglet.
-const draftKey = "dokkal.ride.inputs.v1";
+const draftKey = "debz.ride.inputs.v1";
 const draftIds = new Map();
 function saveDrafts() {
   if (!api) return;
@@ -70,14 +71,14 @@ const params = new URLSearchParams(location.search);
 const invitation = !api && params.has("invitation");
 const expired = invitation && params.has("expiree");
 const activation = !api && params.has("activation");
-const demoKey = "dokkal.driver.entered";
+const demoKey = "debz.driver.entered";
 let returning = false;
 try { returning = !api && sessionStorage.getItem(demoKey)==="yes"; } catch {}
 const inviteState=params.get("etat") || "pending";
-const progressDraft=accessDraft("dokkal.driver.steps."+(api?"pilot":"demo"));
+const progressDraft=accessDraft("debz.driver.steps."+(api?"pilot":"demo"));
 const savedStep=progressDraft.read();
 let first=true, sentAt=0, attempts=0, resendTimer, codeAddress="", activationState;
-let acceptedHere=false, acceptedAccount="";
+let acceptedHere=false, acceptedAccount="", reglesServeur=null;
 const recipient = {
   jour: today(),
   secteur: "Secteur 2",
@@ -96,7 +97,7 @@ let page = invitation ? "invitation" : activation ? "intro" : returning ? "route
 function newTour() {
   return [
       {
-        numero: "DOK-MAM-2026-000001",
+        numero: "DEBZ-MAM-2026-000001",
         etat: "confirmed",
         revision: 1,
         articles: { "riz-subhada-50": 1 },
@@ -106,7 +107,7 @@ function newTour() {
         lignes: ["1 × Riz Subhada · 50 kg"],
       },
       {
-        numero: "DOK-MAM-2026-000002",
+        numero: "DEBZ-MAM-2026-000002",
         etat: "confirmed",
         revision: 1,
         achatPrevu: 95000,
@@ -125,10 +126,25 @@ function newTour() {
     ];
 }
 let missions = returning && page==="route" ? newTour() : [];
-function notice(t) {
+// Ton du message : réussite (coche verte), info (i violet) ou erreur (! rouge), comme côté client.
+function notice(t, ton = "ok") {
   clearTimeout(timer);
+  alert.dataset.ton = ton;
   alert.textContent = t;
   timer = setTimeout(() => (alert.textContent = ""), 4500);
+}
+const ENVOIS_IMAGE = ["achats", "livrer"];
+// Session du livreur gardée dans cet onglet seulement (mode réel) : si le téléphone recharge la page, par exemple en
+// revenant de l'appareil photo, le livreur reste connecté. Seul le jeton de renouvellement est gardé (usage unique,
+// remplacé à chaque renouvellement), jamais le jeton d'accès. Effacé à la déconnexion et dès que le serveur le refuse.
+const SESSION_LIVREUR = "debz.livreur.session";
+let sessionGardee = false;
+function garderSession(forcer = false) {
+  if (!api || !(forcer || sessionGardee)) return;
+  try {
+    if (refresh) { sessionStorage.setItem(SESSION_LIVREUR, JSON.stringify({ refresh, contact })); sessionGardee = true; }
+    else { sessionStorage.removeItem(SESSION_LIVREUR); sessionGardee = false; }
+  } catch {}
 }
 async function request(path, data, retry = true) {
   const headers = { "Content-Type": "application/json" };
@@ -137,7 +153,8 @@ async function request(path, data, retry = true) {
     headers,
     method: data ? "POST" : "GET",
     body: JSON.stringify(data),
-    signal: AbortSignal.timeout(18000),
+    // Reçu et photo de remise : jusqu'à 75 s, comme le serveur (60 s pour recevoir l'image, puis le traitement), sur un réseau faible à Mamou.
+    signal: AbortSignal.timeout(ENVOIS_IMAGE.includes(path) ? 75000 : 18000),
   });
   if (!r.ok) {
     if(path==="verifier" && r.status===401) attempts++;
@@ -146,6 +163,7 @@ async function request(path, data, retry = true) {
       const session = await request("renouveler", { refresh }, false);
       token = session.token;
       refresh = session.refresh;
+      garderSession();
       return request(path, data, false);
     }
     if (r.status === 401 && token) {
@@ -153,6 +171,9 @@ async function request(path, data, retry = true) {
       render();
       throw Error("Session expirée. Reconnectez-vous pour continuer.");
     }
+    // Montant refusé : on garde le brouillon (reçu, montant) pour corriger sans tout reprendre.
+    if (r.status===409 && path==="achats")
+      throw Error(`Achat refusé : le montant n’est pas celui prévu par ${MARQUE}. Demandez son accord sur WhatsApp, ou actualisez la tournée.`);
     if (r.status===403 && path==="tournee") {
       const previous={first,contact};
       reset();
@@ -171,7 +192,7 @@ async function request(path, data, retry = true) {
       {
         400: "Vérifiez les champs et le format des données.",
         401: "Code incorrect ou session expirée.",
-        403: path==="tournee" ? "Accès livreur refusé. Vérifiez votre numéro avec Dokkal sur WhatsApp." : "Accès refusé pour ce compte.",
+        403: path==="tournee" ? `Accès livreur refusé. Vérifiez votre numéro avec ${MARQUE} sur WhatsApp.` : "Accès refusé pour ce compte.",
         409: "Données modifiées ou action refusée. Actualisez avant de réessayer.",
         413: "Reçu trop volumineux.",
       }[r.status] || "Service indisponible. Réessayez plus tard.",
@@ -187,6 +208,7 @@ function reset() {
   sentAt=attempts=0;
   profile = {};
   token = refresh = contact = selected = updated = "";
+  garderSession();
   filter = "active";
   drafts.clear(); saveDrafts();
   stale = false;
@@ -195,9 +217,9 @@ function reset() {
 }
 const capabilities = {sound: !!window.AudioContext, vibrate: typeof navigator.vibrate === "function"};
 const prefs = {notify:true,sound:false,vibrate:false,disponible:true};
-const prefKey = "dokkal.driver.alerts";
+const prefKey = "debz.driver.alerts";
 // Accord aux règles : gardé sur le téléphone en attendant le serveur (regles_version, regles_acceptees_le).
-const reglesKey = "dokkal.driver.regles";
+const reglesKey = "debz.driver.regles";
 function accordRegles() {
   if (profile?.regles_acceptees_le) return { date: profile.regles_acceptees_le, version: profile.regles_version };
   try {
@@ -214,7 +236,7 @@ function signal(text) {
   if (!prefs.notify) return;
   const preview = main.querySelector("#alertPreview");
   if (preview) preview.textContent = text;
-  else notice(text);
+  else notice(text, "info");
   if (prefs.vibrate && capabilities.vibrate) navigator.vibrate(160);
   if (prefs.sound && capabilities.sound) {
     try {
@@ -227,14 +249,37 @@ function signal(text) {
       note.connect(volume).connect(audio.destination);
       note.start();
       note.stop(audio.currentTime+.33);
-    } catch { notice("Son indisponible sur cet appareil."); }
+    } catch { notice("Son indisponible sur cet appareil.", "info"); }
   }
 }
 function resendState() {
   clearTimeout(resendTimer);
   if(codeClock(main,sentAt,attempts,busy))resendTimer=setTimeout(resendState,500);
 }
+// Animations du livreur : l'écran monte en fondu quand on change de page (pas à chaque mise à jour).
+let vueAffichee = null;
+const calme = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function render() {
+  const avant = vueAffichee;
+  renderLivreur();
+  vueAffichee = page + ":" + (page === "mission" ? key(current() || {}) : "");
+  if (avant === null || avant === vueAffichee || calme() || accessPages.includes(page) || !main.animate) return;
+  main.querySelector(".work")?.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+    { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+}
+// Livraison réussie : l'écran de remise existant s'anime une fois (coche, petite fête, gain qui défile).
+function feteLivraison(m) {
+  const carte = main.querySelector("article.outcome");
+  if (!carte || calme()) return;
+  carte.classList.add("celebre");
+  const ligne = carte.querySelector(".gainGagne"), g = gain(m, api);
+  if (!ligne || g == null) return;
+  const debut = performance.now(), duree = 900;
+  const pas = (t) => { const k = Math.min(1, (t - debut) / duree), v = Math.round(g * (1 - Math.pow(1 - k, 3)) / 100) * 100;
+    ligne.textContent = "+ " + gnf(v) + " gagnés"; if (k < 1) requestAnimationFrame(pas); };
+  requestAnimationFrame(pas);
+}
+function renderLivreur() {
   clearTimeout(resendTimer);
   const entry=accessPages.includes(page);
   main.classList.toggle("entry",entry);
@@ -281,7 +326,7 @@ function render() {
     .join("")}</nav>`;
   if (page === "mission") {
     const d = draft(current());
-    const receiptCheck = main.querySelector('.mission input[type=checkbox]:not([data-line])');
+    const receiptCheck = main.querySelector('.mission input[type=checkbox]:not([data-line]):not([name=accordPhoto])');
     if (receiptCheck) receiptCheck.checked = !!d.verified;
     const incident = main.querySelector(".incidentForm");
     if (incident && d.incidentDraft) {
@@ -310,9 +355,9 @@ function network() {
   const el = main.querySelector("#network");
   if (el)
     el.textContent = !navigator.onLine
-      ? page === "help" ? "Pas d’internet pour le moment. Les conseils restent lisibles. Pour écrire à Dokkal ou envoyer une étape, attendez le retour du réseau."
+      ? page === "help" ? `Pas d’internet pour le moment. Les conseils restent lisibles. Pour écrire à ${MARQUE} ou envoyer une étape, attendez le retour du réseau.`
         : accessPages.includes(page) ? "Pas d’internet pour le moment. Vous pourrez vous connecter dès le retour du réseau."
-        : "Pas d’internet pour le moment. Rien n’est envoyé à Dokkal avant le retour du réseau."
+        : `Pas d’internet pour le moment. Rien n’est envoyé à ${MARQUE} avant le retour du réseau.`
       : stale
         ? (accessPages.includes(page) ? "" : "Tournée non actualisée. Revenez à la tournée et actualisez.")
         : "";
@@ -348,7 +393,9 @@ function manque() {
   const lignes = main.querySelectorAll("[data-line]"), cochees = main.querySelectorAll("[data-line]:checked").length;
   if (lignes.length && cochees < lignes.length) reste.push(lignes.length - cochees === 1 ? "cocher 1 article" : "cocher " + (lignes.length - cochees) + " articles");
   if (main.querySelector("[name=montant]") && !amount(main.querySelector("[name=montant]").value)) reste.push("le montant");
-  const fictif = main.querySelector('.mission input[type=checkbox]:not([data-line])');
+  const fictif = main.querySelector('.mission input[type=checkbox]:not([data-line]):not([name=accordPhoto])');
+  const accord = main.querySelector("[name=accordPhoto]");
+  if (accord && !accord.checked) reste.push("l’accord pour la photo");
   if (main.querySelector("[name=recu]") && !(d.recu || (!api && fictif?.checked))) reste.push("la photo du reçu");
   if (main.querySelector("[name=photoRemise]") && !(d.photoRemise || (!api && fictif?.checked))) reste.push("la photo des courses");
   const code = main.querySelector(".codeBoxes input");
@@ -359,12 +406,13 @@ function manque() {
 function variance() {
   const node = main.querySelector("#variance");
   if (!node) return;
+  if (current().achatPrevu == null) return; // mode réel : le budget reste sur le serveur
   const value = amount(main.querySelector("[name=montant]").value);
   const diff = value - current().achatPrevu;
   const approval = main.querySelector("#approval");
   approval.hidden = !value || !diff;
   if (!approval.hidden) {
-    const msg = "Bonjour Dokkal, puis-je valider " + gnf(value) + " pour " + current().numero + " ? Budget prévu : " + gnf(current().achatPrevu);
+    const msg = `Bonjour ${MARQUE}, puis-je valider ` + gnf(value) + " pour " + current().numero + " ? Budget prévu : " + gnf(current().achatPrevu);
     approval.querySelector("a").href = "https://wa.me/19295419405?text=" + encodeURIComponent(msg);
   }
   node.dataset.ton = diff > 0 ? "depasse" : diff < 0 ? "economie" : "ok";
@@ -408,7 +456,7 @@ async function sync(silent = false) {
   if (page === "mission" && !active) {
     selected = "";
     page = "route";
-    notice("Mission modifiée ou réaffectée. Vérifiez la tournée.");
+    notice("Mission modifiée ou réaffectée. Vérifiez la tournée.", "info");
     render();
     return;
   }
@@ -455,14 +503,17 @@ async function updateMission(m, cmd, data) {
     payload.recu = d.recu;
   }
   if (op === "livrer") {
+    // Accord du destinataire, coché par le livreur à chaque remise : jamais rempli d'avance.
+    if (data.accordPhoto !== "on") throw Error("Demandez l’accord du destinataire pour la photo, puis cochez la case.");
     if (api && !d.photoRemise) throw Error("Prenez la photo des courses devant la porte.");
     payload.photo = d.photoRemise;
     if (d.code !== data.code) {
       d.code = data.code;
-      d.attempt = crypto.randomUUID();
+      d.attempt = uuid();
     }
     payload.code = data.code;
     payload.tentative = d.attempt;
+    payload.accordPhoto = true;
   }
   if (api) {
     if (!navigator.onLine || stale)
@@ -501,6 +552,7 @@ async function updateMission(m, cmd, data) {
   }
   if (op === "reprendre") delete d.reason;
   if (op === "achats" || op === "livrer" ) { drafts.delete(key(m)); saveDrafts(); }
+  if (op === "livrer" && closed(m)) setTimeout(() => feteLivraison(m), 80);
   if (api) {
     main.innerHTML = "<p>Actualisation de la tournée…</p>";
     try {
@@ -531,7 +583,7 @@ async function perform(action, data) {
     else {
       filter = "active";
       page = "route";
-      notice("Mission modifiée ou clôturée. Vérifiez votre tournée.");
+      notice("Mission modifiée ou clôturée. Vérifiez votre tournée.", "info");
     }
   } else if (cmd === "period") {
     period = i;
@@ -551,7 +603,7 @@ async function perform(action, data) {
     await navigate("route");
   } else if (cmd === "switch" || cmd === "logout") {
     if (cmd === "switch" && api) return;
-    if (cmd === "logout" && !confirm("Vous déconnecter de ce téléphone ? Votre tournée reste enregistrée chez Dokkal.")) return;
+    if (cmd === "logout" && !confirm(`Vous déconnecter de ce téléphone ? Votre tournée reste enregistrée chez ${MARQUE}.`)) return;
     if (token) await request("sortir", {});
     if (cmd === "switch") return location.replace(api ? "/?api" : "/");
     reset();
@@ -563,15 +615,16 @@ async function perform(action, data) {
   } else if (cmd==="send" || cmd==="resend") {
 
     if(cmd==="send") contact=numeroLivreur(data.contact);
-    if(codeAddress===contact && clockState(sentAt).wait){page="code";render();return;}
-    if(api) await request("envoyer",{contact});
-    else if(contact!==demoDriver) throw Error("En démonstration, utilisez le numéro 622 00 00 00.");
+    if(!api && codeAddress===contact && clockState(sentAt).wait){page="code";render();return;}
+    // Mode réel (lot B) : pas d'envoi de code. L'administrateur remet un code à usage unique, valable 24 h, 5 essais, vérifié par le serveur.
+    if(api && cmd==="resend") return;
+    if(!api && contact!==demoDriver) throw Error("En démonstration, utilisez le numéro 622 00 00 00.");
     codeAddress=contact;
     sentAt=Date.now();
     attempts=0;
     page="code";
   } else if (cmd==="verify" || cmd==="checkRoute") {
-    if(cmd==="verify")checkCodeTime(sentAt,attempts);
+    if(cmd==="verify" && !api)checkCodeTime(sentAt,attempts);
     if(api){
       if(cmd==="verify"){
         const session=await request("verifier",{contact,code:data.code});
@@ -580,24 +633,30 @@ async function perform(action, data) {
         refresh=session.refresh;
         const identity=session.livreur || session.profil || session;
         activationState=identity.invitationStatus || session.invitationStatus;
+        reglesServeur=session.regles_version ?? identity.regles_version ?? null;
         if(["expired","revoked","suspended","disabled"].includes(activationState)){
           reset();render();throw Error(invitationStates[activationState][1]);
         }
-        profile={prenom:identity.prenom,ville:identity.ville,identifiant:identity.identifiant || identity.driver_id,telephone:identity.telephone || identity.tel};
+        profile={prenom:identity.prenom,ville:identity.ville,identifiant:identity.identifiant || identity.driver_id,telephone:identity.telephone || identity.tel,
+          regles_version:reglesServeur,regles_acceptees_le:session.regles_acceptees_le || identity.regles_acceptees_le};
         codeAddress="";
       }
       page="permission";
-      try { await sync(); } catch(error) { render(); throw error; }
+      // Le serveur refuse la tournée (403) tant que les règles en vigueur ne sont pas acceptées :
+      // on ne la demande qu'après l'accord (étape « startRoute »), jamais avant.
+      if(reglesServeur===VERSION_REGLES) try { await sync(); } catch(error) { render(); throw error; }
     }else{
 
       if(data.code!=="482916"){attempts++; throw Error("Code incorrect. Vérifiez les six chiffres.");}
       missions=newTour();
-      profile={identifiant:"DOK-LV-0001",telephone:"+224 ••• •• •• ••"};
+      profile={identifiant:"DEBZ-LV-0001",telephone:"+224 ••• •• •• ••"};
       codeAddress="";
     }
-    first=needsActivation(activationState,api ? acceptedAccount===contact : (returning || acceptedHere));
+    // Mode réel : le serveur dit si les règles en vigueur ont été acceptées (regles_version), même pour un compte actif.
+    first=needsActivation(activationState,api ? acceptedAccount===contact || reglesServeur===VERSION_REGLES : (returning || acceptedHere))
+      || (api && reglesServeur!==VERSION_REGLES);
     page=first?"reviewDriver":"route";
-    if(!first)progressDraft.clear();
+    if(!first){progressDraft.clear();garderSession(true);}
     if(!api && !first) try { sessionStorage.setItem(demoKey,"yes"); } catch {}
   } else if(cmd==="wrongDriver"){
     if(token) await request("sortir",{});
@@ -607,8 +666,14 @@ async function perform(action, data) {
     page="commitments";
   } else if(cmd==="acceptPledge"){
     if(page!=="commitments") throw Error("Acceptez les règles pour continuer.");
+    if(api){
+      const r=await request("livreur/regles",{version:VERSION_REGLES});
+      reglesServeur=r.regles_version ?? VERSION_REGLES;
+      profile={...profile,regles_version:reglesServeur,regles_acceptees_le:r.regles_acceptees_le || new Date().toISOString()};
+      acceptedAccount=contact;
+      garderSession(true);
+    }
     acceptedHere=true;
-    if(api)acceptedAccount=contact;
     try { localStorage.setItem(reglesKey, JSON.stringify({ version: VERSION_REGLES, date: new Date().toISOString(), contact })); } catch {}
     progressDraft.clear();
     page="ready";
@@ -660,6 +725,7 @@ async function run(task) {
       e instanceof TypeError || e instanceof DOMException
         ? "Action non confirmée. Vérifiez votre connexion et actualisez."
         : e.message,
+      "erreur",
     );
   } finally {
     main.querySelectorAll("button").forEach((b) => (b.disabled = false));
@@ -690,7 +756,7 @@ main.onclick = (e) => {
     const setting = toggle.dataset.pref;
     prefs[setting] = !prefs[setting];
     try { localStorage.setItem(prefKey,JSON.stringify(prefs)); }
-    catch { notice("Réglages valables uniquement pour cette session."); }
+    catch { notice("Réglages valables uniquement pour cette session.", "info"); }
     const y = main.scrollTop;
     render();
     main.scrollTop = y;
@@ -839,7 +905,7 @@ main.onchange = (ev) => {
       main.querySelector(stateSel).textContent = "Photo prête à envoyer";
       input.required = false;
       // En démo, une vraie photo vaut la case « fictive ».
-      const fictif = main.querySelector('.mission input[type=checkbox]:not([data-line])');
+      const fictif = main.querySelector('.mission input[type=checkbox]:not([data-line]):not([name=accordPhoto])');
       if (!api && fictif) { fictif.checked = true; d.verified = true; }
     } catch {
       delete d[champ];
@@ -917,4 +983,33 @@ addEventListener("online", () => {
 });
 document.addEventListener("visibilitychange", poll);
 if (api) setInterval(poll, 30000);
-render();
+async function reprendreSession(gardee) {
+  try {
+    const session = await request("renouveler", { refresh: gardee.refresh }, false);
+    if (!session.token || !session.refresh) throw Error();
+    token = session.token;
+    refresh = session.refresh;
+    contact = gardee.contact || "";
+    first = false;
+    garderSession(true);
+    page = "route";
+    await sync();
+  } catch (e) {
+    if (e instanceof TypeError || e instanceof DOMException) {
+      // Pas de réseau : on garde la session pour réessayer, sans rien envoyer.
+      token = "";
+      page = "login";
+      throw Error("Pas de réseau pour reprendre votre session. Rechargez la page dès le retour du réseau.");
+    }
+    reset();
+    throw Error(`Session terminée. Demandez un nouveau code à ${MARQUE} sur WhatsApp.`);
+  }
+}
+let gardee = null;
+if (api && !invitation && !activation) try { gardee = JSON.parse(sessionStorage.getItem(SESSION_LIVREUR)); } catch {}
+else if (!api) try { sessionStorage.removeItem(SESSION_LIVREUR); } catch {}
+if (gardee?.refresh) {
+  sessionGardee = true;
+  render();
+  run(async () => { try { await reprendreSession(gardee); } finally { render(); } });
+} else render();

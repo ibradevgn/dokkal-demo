@@ -1,3 +1,4 @@
+import { MARQUE } from "./marque.js";
 import { esc, button, submit, field, consent, icon } from "./ui.js";
 import { packs } from "./mamou.js";
 import { catalog } from "./catalog.js";
@@ -6,7 +7,7 @@ import {
   phase,
   closed,
   gnf,
-  rounds, dayProgress, actionable, driverIdentity, dailyWork,
+  rounds, dayProgress, actionable, driverIdentity, dailyWork, jourMission,
   today,
   reasons,
   weight,
@@ -31,11 +32,11 @@ const date = (d) =>
 const schedule = (m) =>
   closed(m)
     ? date(m.date)
-    : m.proche?.jour
-      ? "Prévu le " + date(m.proche.jour)
+    : jourMission(m)
+      ? "Prévu le " + date(jourMission(m))
       : "Date à convenir";
 export const support =
-  '<a class="support" href="https://wa.me/19295419405" target="_blank" rel="noopener noreferrer">Écrire à Dokkal sur WhatsApp ↗</a>';
+  `<a class="support" href="https://wa.me/19295419405" target="_blank" rel="noopener noreferrer">Écrire à ${MARQUE} sur WhatsApp ↗</a>`;
 const badge = (m) =>
   `<b class="status" data-state="${esc(phase(m))}">${esc(states[phase(m)] || phase(m))}</b>`;
 const load = (m) =>
@@ -55,7 +56,7 @@ function picture(m, j = 0) {
     ? (item.rayon === "packs" ? item.images : item.images.slice(0,1)).map(f => `<img src="${esc(f)}.webp" alt="">`).join("")
     : icon("orders")}</span>`;
 }
-// « DOK-MAM-2026-000001 » → « N° 001 » : plus facile à lire et à dire au téléphone.
+// « DEBZ-MAM-2026-000001 » → « N° 001 » : plus facile à lire et à dire au téléphone.
 export const court = (numero) => "N° " + (String(numero).match(/(\d+)$/)?.[1].replace(/^0+(?=\d{3})/, "") || numero);
 const creneau = (m) => m.creneau ? `<span class="creneau">${icon("clock")}${esc(m.creneau)}</span>` : "";
 // Le livreur est payé par mission (décision du 23/12/2026). Le serveur enverra gain_gnf ; la démo montre 15 000 GNF.
@@ -77,7 +78,7 @@ function card(m,i,api) {
   return `<button class="job" data-state="${esc(state)}" data-action="open:${i}" data-ref="${esc(m.numero)}">
     <span class="row">${badge(m)}<small>${finished ? court(m.numero) : ""}</small></span>
     <span class="destination">${picture(m)}<span>
-      <strong>${finished ? esc(lines[0] || "Détails de la mission") : named ? esc(m.proche.nom) : area(m.proche)}</strong>
+      <strong>${finished ? esc(lines[0] || "Détails de la mission") : named ? esc(m.proche.nom) : area(m.proche || m.lieu)}</strong>
       ${named ? `<span class="meta">${area(m.proche)}</span>` : finished && (m.proche || m.lieu || heureRemise(m)) ? `<span class="meta">${[m.proche || m.lieu ? area(m.proche || m.lieu) : "", heureRemise(m) ? "livrée à " + heureRemise(m) : ""].filter(Boolean).join(" · ")}</span>` : ""}
       <span class="parcelLines">${esc(lines.slice(finished ? 1 : 0).join(", "))}</span>
     </span>${icon("chevron")}</span>
@@ -113,7 +114,7 @@ function historyList(rows,list,api) {
 // Le matin : ce qu'il peut gagner. Ensuite : ce qu'il a gagné, sur le total possible, avec une barre.
 function gainJour(list, api, {done,total}) {
   const jour = today();
-  const prevues = list.filter(m => m.etat !== "cancelled" && (m.proche?.jour || (closed(m) && m.date?.slice(0,10))) === jour);
+  const prevues = list.filter(m => m.etat !== "cancelled" && (jourMission(m) || (closed(m) && m.date?.slice(0,10))) === jour);
   const livrees = list.filter(m => m.etat === "delivered" && (m.date || "").slice(0,10) === jour);
   const somme = arr => arr.reduce((a,b)=>a+b,0);
   const gains = livrees.map(m => gain(m, api)), possibles = prevues.map(m => gain(m, api));
@@ -137,7 +138,7 @@ function ring({done,total,percent}) {
 function routeGroups(rows,list,progress,filter,api) {
   const groups = new Map();
   for (const m of rows) {
-    const day = m.proche?.jour || "";
+    const day = jourMission(m);
     if (!groups.has(day)) groups.set(day,[]);
     groups.get(day).push(card(m,list.indexOf(m),api));
   }
@@ -166,32 +167,34 @@ export function dashboard(list, filter, api, updated, period = "all", profile = 
   // Même étape et même jour : d'abord l'heure du créneau, puis le quartier pour éviter les allers-retours.
   const heure = (m) => Number(m.creneau?.match(/(\d{1,2})\s*h/)?.[1] ?? 99);
   rows.sort((a,b)=>(priority[phase(a)]??5)-(priority[phase(b)]??5) ||
-    (a.proche?.jour || "9999").localeCompare(b.proche?.jour || "9999") ||
+    (jourMission(a) || "9999").localeCompare(jourMission(b) || "9999") ||
     heure(a) - heure(b) ||
     [a.proche?.quartier,a.proche?.secteur].join(" ").localeCompare([b.proche?.quartier,b.proche?.secteur].join(" "),"fr"));
-  const counter = (key,text,n)=>`<button data-action="count:${key}" ${key==="today"?"":`aria-pressed="${filter===key}"`}><strong>${n}</strong>${text}${key==="fresh" && n ? " ›" : ""}</button>`;
-  const day = new Date().toLocaleDateString("fr-FR",{timeZone:"Africa/Conakry",weekday:"long",day:"numeric",month:"long"});
-  return `<div class="roundTop"><div>${history ? "" : `<div class="routeBrand"><img src="dokkal-blanc.svg" alt="Dokkal"><small>${api?"Pilote":"Démo"}</small></div>`}<h1>${history?"Historique":name?"Bonjour, "+esc(name):"Bonjour"}</h1>
-    ${history?"":`<p>${city ? icon("pin")+esc(city)+" · " : ""}${day}</p>`}${history || disponible ? "" : `<button class="pauseNote" data-action="availability"><i aria-hidden="true"></i>En pause<span>Reprendre ›</span></button>`}</div>${history?"":(gainJour(list,api,progress) ?? ring(progress))}</div>
+  // En-tête allégé (28/12/2026) : seulement ce qui n'est pas à zéro (le filtre ouvert reste visible).
+  const pastille = (key,n,un,plusieurs,classe="")=>n || filter===key ? `<button class="rideChip ${classe}" data-action="count:${key}" ${key==="today"?"":`aria-pressed="${filter===key}"`}><strong>${n}</strong> ${n>1?plusieurs:un}${key!=="ongoing" ? " ›" : ""}</button>` : "";
+  const pastilles = pastille("fresh",daily.fresh.length,"mission à accepter","missions à accepter","aAccepter")+pastille("ongoing",ongoing.length,"en cours","en cours")+pastille("today",deliveredToday,"livrée aujourd’hui","livrées aujourd’hui");
+  const day = new Date().toLocaleDateString("fr-FR",{timeZone:"Africa/Conakry",weekday:"short",day:"numeric",month:"short"});
+  return `<div class="roundTop"><div>${history ? "" : `<div class="routeBrand"><img src="debz-blanc.svg" alt="${MARQUE}"><small>${api?"Livreur":"Démo"}</small></div>`}<h1>${history?"Historique":name?"Bonjour, "+esc(name):"Bonjour"}</h1>
+    ${history?"":`<p>${city && city !== "Mamou" ? icon("pin")+esc(city)+" · " : ""}${day}</p>`}${history || disponible ? "" : `<button class="pauseNote" data-action="availability"><i aria-hidden="true"></i>En pause<span>Reprendre ›</span></button>`}</div>${history?"":(gainJour(list,api,progress) ?? ring(progress))}</div>
     <section class="balance">
       ${history ? (() => {
         const achats = gnf(paid.reduce((sum,m)=>sum+m.montantPaye,0));
         const gains = completed.map(m => gain(m, api));
         const connu = !gains.some(g => g == null) && (!api || !completed.length || completed.some(m => m.gain_gnf != null));
         return `<div class="pastTotals"><span>Livraisons<strong>${completed.length}</strong></span>
-      ${connu ? `<span>Gagné<strong class="gainTotal">${gnf(gains.reduce((a,b)=>a+b,0))}</strong><small>Achats payés · ${achats}</small></span>`
-        : `<span>Achats payés<strong>${achats}</strong></span>`}</div>`; })() :
-      `<div class="rideCounts">${counter("fresh","À accepter",daily.fresh.length)}${counter("ongoing","En cours",ongoing.length)}${counter("today","Livrées du jour",deliveredToday)}</div>
-      <div class="rideBudget"><span>${icon("cart")}Argent des courses restant</span><strong>${gnf(daily.budget)}</strong></div>`}
+      ${connu ? `<span>Gagné<strong class="gainTotal">${gnf(gains.reduce((a,b)=>a+b,0))}</strong>${paid.length?`<small>Achats payés · ${achats}</small>`:""}</span>`
+        : paid.length ? `<span>Achats payés<strong>${achats}</strong></span>` : ""}</div>`; })() :
+      (pastilles ? `<div class="rideChips">${pastilles}</div>` : "")}
     </section>
     ${history ? `<div class="historyTools"><div class="driverFilters">${[["today","Aujourd’hui"],["week","Cette semaine"],["all","Toutes"]].map(([id,name])=>`<button data-action="period:${id}" aria-pressed="${period===id}">${name}</button>`).join("")}</div>
       ${past.length>=5?'<input type="search" id="historySearch" aria-label="Rechercher par référence" placeholder="Rechercher par référence">':""}</div>` : ""}
     <div class="jobList">${history ? historyList(past,list,api) : routeGroups(rows,list,progress,filter,api)}</div>
+    ${history || api ? "" : `<p class="maCaisse">${icon("cart")}<span>Ma caisse · argent des courses restant</span><strong>${gnf(daily.budget)}</strong></p>`}
     ${api ? `<button class="syncInfo manualSync" data-action="syncNow" aria-label="Actualiser la tournée">${updated ? "Dernière mise à jour · "+esc(updated) : "Actualiser"}</button>` : '<p class="syncInfo">Données de démonstration</p>'}`;
 }
 export function historyDetail(m, api) {
   const cancelled = m.etat==="cancelled";
-  const msg = encodeURIComponent("Bonjour Dokkal, j’ai une question concernant la mission "+m.numero+".");
+  const msg = encodeURIComponent(`Bonjour ${MARQUE}, j’ai une question concernant la mission `+m.numero+".");
   const g = cancelled ? null : gain(m, api);
   const preuve = (src, titre) => src ? `<figure class="preuve"><img src="${esc(src)}" alt="${titre}"><figcaption>${titre}</figcaption></figure>` : "";
   const preuves = preuve(m.photo_url || m.photo, "Photo de remise") + preuve(m.recu_url || m.recu, "Photo du reçu");
@@ -225,18 +228,20 @@ function recipient(p,state) {
     ${state==="in_delivery" && (p.message || p.occasion) ? `<details><summary>À montrer à la remise, avec accord</summary><strong>${esc(p.occasion || "Un mot pour vous")}</strong><p>${esc(p.message)}</p></details>`:""}</section>`;
 }
 function shopping(m,d,api) {
-  return `${d.restored ? "<p class=rideHint>Brouillon repris. Vérifiez les articles et le montant, puis ajoutez le reçu.</p>" : ""}<div class="cost">Budget prévu<strong>${gnf(m.achatPrevu)}</strong></div>
+  return `${d.restored ? "<p class=rideHint>Brouillon repris. Vérifiez les articles et le montant, puis ajoutez le reçu.</p>" : ""}${m.achatPrevu!=null?`<div class="cost">Budget prévu<strong>${gnf(m.achatPrevu)}</strong></div>`:""}
     <label>Montant payé en GNF<input name="montant" inputmode="numeric" required placeholder="Montant inscrit sur le reçu" value="${esc(d.montant)}"></label>
     <p id="variance" role="status"></p>
-    <div id="approval" hidden>Le montant ne correspond pas au budget : demandez l’accord de Dokkal avant de valider.
-    <a class="support" target="_blank" rel="noopener noreferrer" href="https://wa.me/19295419405">Demander une autorisation ↗</a></div>
+    ${m.achatPrevu!=null?`<div id="approval" hidden>Le montant ne correspond pas au budget : demandez l’accord de ${MARQUE} avant de valider.
+    <a class="support" target="_blank" rel="noopener noreferrer" href="https://wa.me/19295419405">Demander une autorisation ↗</a></div>`
+    :`<p class="rideHint">Prix différent de ce que ${MARQUE} vous a dit ? Demandez son accord avant de valider. <a class="support" target="_blank" rel="noopener noreferrer" href="https://wa.me/19295419405?text=${encodeURIComponent(`Bonjour ${MARQUE}, le prix des courses de `+m.numero+" a changé. Puis-je valider ?")}">Écrire à ${MARQUE} ↗</a></p>`}
     <label class="receipt">${icon("camera")}<span id="receiptLabel">${d.recu?"Reprendre la photo":"Ajouter la photo du reçu"}</span><input type="file" name="recu" accept="image/*" ${api&&!d.recu?"required":""}></label>
     <img class="receiptPreview" alt="Aperçu du reçu" ${d.recu?'src="'+esc(d.recu)+'"':"hidden"}>
     <small id="receiptState" role="status">${d.recu?"Photo prête à envoyer":""}</small>
     ${api?"":consent("Reçu fictif vérifié")}`;
 }
 function handoff(api,d={}) {
-  return `<p>Vérifiez les courses avec le destinataire, prenez la photo, puis demandez le code.</p>
+  return `<p>Vérifiez les courses avec le destinataire, demandez son accord pour la photo, prenez-la, puis demandez le code.</p>
+    <label class="check accordPhoto"><input required type="checkbox" name="accordPhoto"><span>Le destinataire accepte la photo des courses (sans personne ni pièce d’identité)</span></label>
     <label class="receipt photoRemise">${icon("camera")}<span id="photoLabel">${d.photoRemise?"Reprendre la photo":"Photo des courses devant la porte"}</span><input type="file" name="photoRemise" accept="image/*" capture="environment" ${api&&!d.photoRemise?"required":""}></label>
     <small class="photoConsigne">Les courses et la porte seulement, sans le visage du proche. Le client la reçoit en privé.</small>
     <img class="photoPreview receiptPreview" alt="Aperçu de la photo de livraison" ${d.photoRemise?'src="'+esc(d.photoRemise)+'"':"hidden"}>
@@ -252,20 +257,20 @@ export function mission(m,i,d,api,remaining=0) {
   const shop=state==="purchasing", route=state==="in_delivery", paused=state==="incident", fresh=state==="confirmed";
   const header=`<div class="row missionHead">${button("route",closed(m)?"‹ Retour":"‹ Ma tournée","link")}<small>${esc(m.numero)}</small></div>`;
   if (closed(m)) return header+`<article class="outcome">${icon(state==="cancelled"?"history":"check")}${badge(m)}
-    ${state==="cancelled"?"<h1>Mission annulée</h1><p>Ne livrez pas cette commande. Conservez les articles déjà achetés et contactez Dokkal.</p>"+support:
+    ${state==="cancelled"?`<h1>Mission annulée</h1><p>Ne livrez pas cette commande. Conservez les articles déjà achetés et contactez ${MARQUE}.</p>`+support:
     "<h1>Livraison réussie</h1><p>La remise a été confirmée.<br>Merci pour votre travail.</p>"}
     <p>${schedule(m)}</p>${m.montantPaye!=null?"<p>Achats · "+gnf(m.montantPaye)+"</p>":""}${state!=="cancelled"&&gain(m,api)!=null?`<p class="gainGagne">+ ${gnf(gain(m,api))} gagnés</p>`:""}</article>
     <p class="remaining">${remaining ? remaining+" mission"+(remaining>1?"s":"")+" restante"+(remaining>1?"s":"") : "Aucune mission restante"}</p>
     ${remaining?button("nextJob","Voir la prochaine mission"):""}${button("next","Retour à ma tournée",remaining?"wide soft":"wide")}`;
   const goods=`<div class="row"><h3>Courses${load(m)}</h3>${shop?'<b id="checked" role="status"></b>':""}</div>
     ${(m.lignes||[]).map((line,j)=>shop?`<label class="check"><input type="checkbox" data-line="${j}" required ${d.checked?.includes(j)?"checked":""}>${picture(m,j)}${esc(line)}</label>`:`<div class="goodsLine">${picture(m,j)}${esc(line)}</div>`).join("")}
-    ${shop?shopping(m,d,api):`<div class="cost">${m.montantPaye!=null?"Achats réglés":"Budget prévu"}<strong>${gnf(m.montantPaye??m.achatPrevu)}</strong></div>`}`;
-  const who=fresh||m.acceptee===false ? `<h2>${icon("pin")}${area(m.proche)}</h2><p>Coordonnées disponibles après acceptation.</p>` : recipient(m.proche,state);
+    ${shop?shopping(m,d,api):(m.montantPaye??m.achatPrevu)!=null?`<div class="cost">${m.montantPaye!=null?"Achats réglés":"Budget prévu"}<strong>${gnf(m.montantPaye??m.achatPrevu)}</strong></div>`:""}`;
+  const who=fresh||m.acceptee===false ? `<h2>${icon("pin")}${area(m.proche || m.lieu)}</h2><p>Coordonnées disponibles après acceptation.</p>` : recipient(m.proche,state);
   return header+`<section class="stageHead"><div class="row">${badge(m)}<small>${n>=0?"Étape "+(n+1)+"/5":""}</small></div>
     <h1>${route?"Confirmer la remise":esc(actions[state]||state)}</h1>
     ${paused?"":`<div class="track">${stages.map((_,j)=>`<i class="${j<=n?"done":""}"></i>`).join("")}</div>`}</section>
     <article class="mission" data-status="${esc(state)}">
-    ${paused?`<section class="caution"><h3>${esc(d.reason||"Incident signalé")}</h3><p>${d.time?"Signalé à "+esc(d.time)+" · ":""}Mission suspendue. Contactez Dokkal avant toute substitution.</p>${support}</section>`:""}
+    ${paused?`<section class="caution"><h3>${esc(d.reason||"Incident signalé")}</h3><p>${d.time?"Signalé à "+esc(d.time)+" · ":""}Mission suspendue. Contactez ${MARQUE} avant toute substitution.</p>${support}</section>`:""}
     ${fresh?"<p>"+schedule(m)+"</p>"+creneau(m)+(gain(m,api)!=null?`<p class="gainMission">${icon("check")}<span>Vous gagnez <strong>${gnf(gain(m,api))}</strong> pour cette mission</span></p>`:""):""}
     ${fresh||state==="preparing"?who:""}
     <form data-action="advance:${i}">
@@ -274,7 +279,7 @@ export function mission(m,i,d,api,remaining=0) {
     ${step&&!paused&&!fresh?`<details class="incidentForm"><summary>${route?"Problème avec le code ou la remise ?":"Signaler un incident"}</summary>
     <form data-action="incident:${i}"><label>Motif<select required name="motif"><option value="">Choisir un motif</option>${[...reasons,...(route?["Code de remise indisponible"]:[])].map(v=>"<option>"+v+"</option>").join("")}</select></label>
     <label>Précisions facultatives<input name="raison" maxlength="260"></label>${submit("Mettre en pause")}</form></details>`:""}
-    ${fresh?`<a class="refuserMission" target="_blank" rel="noopener noreferrer" href="https://wa.me/19295419405?text=${encodeURIComponent("Bonjour Dokkal, je ne peux pas faire la mission "+m.numero+". Pouvez-vous la confier à un autre livreur ?")}">Je ne peux pas faire cette mission</a>`:""}
+    ${fresh?`<a class="refuserMission" target="_blank" rel="noopener noreferrer" href="https://wa.me/19295419405?text=${encodeURIComponent(`Bonjour ${MARQUE}, je ne peux pas faire la mission `+m.numero+". Pouvez-vous la confier à un autre livreur ?")}">Je ne peux pas faire cette mission</a>`:""}
     ${shop?`<details><summary>Destinataire et consignes</summary>${who}</details>`:""}
     ${route||paused?who:""}
     ${route||paused||state==="preparing"?goods:""}</article>`;

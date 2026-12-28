@@ -169,7 +169,7 @@ header {
 }
 header img {
   display: block;
-  width: clamp(83px, 24vw, 105px);
+  width: clamp(66px, 19.4vw, 84px); /* « d » + « ebz » : même hauteur de lettres que « dokkal » (243/313) */
 }
 header small {
   font-size: 11px;
@@ -556,6 +556,16 @@ select {
   border: 1px solid #8E8396;
   font-weight: 400;
   font-size: 16px;
+}
+/* Listes déroulantes à l'image des autres champs (27/12/2026) : Safari et Chrome sur Mac dessinaient leur propre
+   petite liste grise. La liste qui s'ouvre reste celle du téléphone. Flèche prune dessinée. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 42px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5' fill='none' stroke='%2358226E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 15px center / 14px 9px;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 input[type="checkbox"] {
   width: 21px;
@@ -1051,7 +1061,7 @@ main[aria-busy="true"]::after {
 body:has(.chatSheet[open]) {
   overflow: hidden;
 }
-.dokkalAvatar {
+.debzAvatar {
   display: block;
   width: 32px;
   height: 32px;
@@ -1059,7 +1069,7 @@ body:has(.chatSheet[open]) {
   background: url(icon.svg) center / contain no-repeat;
   pointer-events: none;
 }
-.chatBubble .dokkalAvatar {
+.chatBubble .debzAvatar {
   margin: auto;
   width: 38px;
   height: 38px;
@@ -1271,7 +1281,7 @@ nav [aria-current="page"] svg { color: var(--accent) }
       color: white;
       padding-inline: var(--pad);
     }
-    header img { content: url(dokkal-blanc.svg) }
+    header img { content: url(debz-blanc.svg) }
     header small { background: #ffffff18; color: var(--mist) }
     .currency, .shortcut { color: white }
     .lookup { padding-bottom: 2px }
@@ -1344,8 +1354,6 @@ nav [aria-current="page"] svg { color: var(--accent) }
 .pickActions .love svg { box-shadow:none; background:none }
 .pickActions .quantity { border-radius:24px; gap:1px; font-size:14px }
 
-.pick:has(.selected) { flex-wrap:wrap }
-.pickActions:has(.selected) { width:100%; display:flex; justify-content:space-between }
 @media(max-width:759px) {
   [data-page="shop"] .hero { padding-block:20px }
   .hero h1 { margin:11px 0 17px }

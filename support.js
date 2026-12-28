@@ -1,5 +1,6 @@
+import { MARQUE } from "./marque.js";
 import { esc, icon, normalize } from "./ui.js";
-const avatar = '<span class="dokkalAvatar" aria-hidden="true"></span>';
+const avatar = '<span class="debzAvatar" aria-hidden="true"></span>';
 const waLogo = '<svg class="waLogo" viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M16 3.2A12.7 12.7 0 0 0 5.1 22.4L3.3 28.8l6.6-1.7A12.7 12.7 0 1 0 16 3.2Zm0 23.2a10.5 10.5 0 0 1-5.4-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.5 10.5 0 1 1 16 26.4Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.6 8.6 0 0 1-4.3-3.7c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8 1 3.8.8a3.3 3.3 0 0 0 2.1-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.4Z"/></svg>';
 const replyBubble = (text) =>
   `<div class="autoReply">${avatar}<p>${esc(text)}</p></div>`;
@@ -8,8 +9,8 @@ const chat =
 export function whatsapp(t, number, compact = false) {
   const text = number
     ? t(
-        "Bonjour Dokkal, j’ai besoin d’aide concernant ma commande ",
-        "Hello Dokkal, I need help with my order ",
+        `Bonjour ${MARQUE}, j’ai besoin d’aide concernant ma commande `,
+        `Hello ${MARQUE}, I need help with my order `,
       ) +
       number +
       "."
@@ -34,8 +35,8 @@ export function topics(t, zones) {
       /rembours|refund|annul|cancel|abim|missing|manquant|damag|reclamation|probleme|problem/,
       t("Réclamation ou remboursement", "Report a problem or request a refund"),
       t(
-        "Ouvrez la commande puis son suivi. Vous pouvez signaler un problème, consulter les réponses et vérifier les remboursements. Aucun remboursement réel pendant les essais.",
-        "Open order details to report a problem, read replies and check refunds. No real refunds are issued in this test.",
+        "Ouvrez la commande puis son suivi. Vous pouvez signaler un problème dans les 48 h après la livraison, lire nos réponses (sous 24 h) et suivre vos remboursements.",
+        "Open order details to report a problem within 48 hours of delivery, read our replies (within 24 hours) and track your refunds.",
       ),
       "orders",
     ],
@@ -61,8 +62,8 @@ export function topics(t, zones) {
       /passer|acheter|courses|how (do i|to) (place|order|buy)|place an order/,
       t("Passer une commande", "Place an order"),
       t(
-        "Ajoutez les articles au panier, choisissez votre proche et vérifiez le devis et la date. Confirmez la réservation puis le paiement fictif.",
-        "Add items to your cart, choose your recipient and review the quote and date. Confirm your reservation and simulated payment.",
+        "Ajoutez les articles au panier, choisissez votre proche et vérifiez le devis et la date. Confirmez la réservation, puis payez par carte.",
+        "Add items to your cart, choose your recipient and review the quote and date. Confirm your reservation, then pay by card.",
       ),
       "products",
     ],
@@ -167,9 +168,9 @@ export function createSupport({ t, getZones, navigate }) {
     if (page === "shop" && !hinted && !main.querySelector(".quick")) {
       hinted = true;
       try {
-        if (!localStorage.getItem("dokkal.helpSeen")) {
+        if (!localStorage.getItem("debz.helpSeen")) {
           bubble.dataset.hint = t("Besoin d’aide ?", "Need help?");
-          localStorage.setItem("dokkal.helpSeen", "1");
+          localStorage.setItem("debz.helpSeen", "1");
           setTimeout(() => delete bubble.dataset.hint, 4500);
         }
       } catch { /* Stockage désactivé */ }
@@ -182,7 +183,7 @@ export function createSupport({ t, getZones, navigate }) {
     bubble.hidden = true;
     bubble.setAttribute(
       "aria-label",
-      t("Contacter Dokkal sur WhatsApp", "Contact Dokkal on WhatsApp"),
+      t(`Contacter ${MARQUE} sur WhatsApp`, `Contact ${MARQUE} on WhatsApp`),
     );
     bubble.setAttribute("aria-haspopup", "dialog");
     main.classList.toggle("chatDock", !bubble.hidden && !detached);
@@ -239,27 +240,23 @@ export function createSupport({ t, getZones, navigate }) {
   function contact() {
     const base = "https://wa.me/19295419405";
     const text = number
-      ? t("Bonjour Dokkal, j’ai besoin d’aide concernant ma commande ", "Hello Dokkal, I need help with my order ") + number + "."
-      : t("Bonjour Dokkal, j’ai une question.", "Hello Dokkal, I have a question.");
-    // Heures d'ouverture provisoires, heure de Mamou (GMT, sans changement d'heure).
-    const heure = new Date().getUTCHours(), ouvert = heure >= 8 && heure < 22;
+      ? t(`Bonjour ${MARQUE}, j’ai besoin d’aide concernant ma commande `, `Hello ${MARQUE}, I need help with my order `) + number + "."
+      : t(`Bonjour ${MARQUE}, j’ai une question.`, `Hello ${MARQUE}, I have a question.`);
+    // WhatsApp : réponse 24 h sur 24, 7 jours sur 7 (décision du fondateur, 27/12/2026).
     const fleche = '<span class="waFleche" aria-hidden="true">›</span>';
-    // Les horaires de Mamou (GMT) traduits dans l'heure du téléphone du client.
-    const h = (utc) => { const d = new Date(); d.setUTCHours(utc, 0, 0, 0); const x = d.getHours(), m = d.getMinutes(); return t(`${x}\u00a0h${m ? "\u00a0" + String(m).padStart(2, "0") : ""}`, d.toLocaleTimeString("en-US", { hour: "numeric", minute: m ? "2-digit" : undefined })); };
-    const chezVous = new Date().getTimezoneOffset() !== 0 ? `<small>${t(`Soit ${h(8)} – ${h(22)} chez vous`, `That’s ${h(8)} – ${h(22)} your time`)}</small>` : "";
     const faq = [
       [t("Combien coûte la livraison ?", "How much is delivery?"), t("Rien : la livraison à la porte est offerte à Mamou.", "Nothing: door delivery is free in Mamou.")],
       [t("Quand ma commande arrive-t-elle ?", "When will my order arrive?"), t("Vous choisissez le jour avant de payer. Chaque étape s’affiche dans Commandes, avec une photo à la livraison.", "You pick the day before paying. Each step shows in Orders, with a photo at delivery.")],
       [t("Comment payer ?", "How do I pay?"), t("Par carte en dollars ou en euros depuis l’étranger, ou par Orange Money en francs guinéens depuis la Guinée.", "By card in dollars or euros from abroad, or with Orange Money in Guinean francs from Guinea.")],
     ];
     dialog.classList.add("contact");
-    dialog.innerHTML = `<span class="poignee" aria-hidden="true"></span><header><img alt="" src="icon.svg"><div><h2 id="supportTitle" tabindex="-1" autofocus>${t("Parler à Dokkal", "Talk to Dokkal")}</h2><small class="statut ${ouvert ? "ouvert" : ""}">${ouvert ? t("En ligne maintenant", "Online now") : t("Hors ligne · répond dès 8 h, heure de Mamou", "Offline · replies from 8 am, Mamou time")}</small></div><button class="fermer" aria-label="${t("Fermer", "Close")}" data-close>${icon("close")}</button></header>
+    dialog.innerHTML = `<span class="poignee" aria-hidden="true"></span><header><img alt="" src="icon.svg"><div><h2 id="supportTitle" tabindex="-1" autofocus>${t(`Parler à ${MARQUE}`, `Talk to ${MARQUE}`)}</h2><small class="statut ouvert">${t("En ligne 24 h/24", "Online 24/7")}</small></div><button class="fermer" aria-label="${t("Fermer", "Close")}" data-close>${icon("close")}</button></header>
  <div class="waChoix">
   <p class="waEquipe">${t("Une vraie personne vous répond, depuis Mamou.", "A real person answers you, from Mamou.")}</p>
   <a class="waAction" href="${esc(base)}" target="_blank" rel="noopener noreferrer">${icon("phone")}<span><b>${t("Appeler", "Call")}</b><small>${t("Gratuit, depuis n’importe quel pays. WhatsApp s’ouvre : touchez ensuite l’icône téléphone en haut.", "Free, from any country. WhatsApp opens: then tap the phone icon at the top.")}</small></span>${fleche}</a>
   <a class="waAction" href="${esc(base + "?text=" + encodeURIComponent(text))}" target="_blank" rel="noopener noreferrer">${chat}<span><b>${t("Écrire", "Message")}</b><small>${t("Votre message est déjà préparé, il suffit de l’envoyer.", "Your message is ready, just send it.")}</small></span>${fleche}</a>
   <ul class="waInfos">
-   <li>${icon("clock")}<span><strong>${t("Répond en moins de 15 min", "Replies within 15 min")}</strong><small>${t("Tous les jours · 8\u00a0h – 22\u00a0h à Mamou", "Every day · 8 am – 10 pm in Mamou")}</small>${chezVous}</span></li>
+   <li>${icon("clock")}<span><strong>${t("Répond en moins de 15 min", "Replies within 15 min")}</strong><small>${t("Tous les jours · 24\u00a0h/24, 7\u00a0j/7", "Every day · 24/7")}</small></span></li>
    <li>${icon("globe")}<span>${t("Pular · Malinké · Soussou · Français", "Pular · Malinke · Susu · French")}</span></li>
   </ul>
   <div class="waFaq"><h3>${t("Questions fréquentes", "Common questions")}</h3>${faq.map(([q, r]) => `<details><summary>${q}</summary><p>${r}</p></details>`).join("")}
@@ -282,7 +279,7 @@ export function createSupport({ t, getZones, navigate }) {
     const zones = getZones(),
       list = topics(t, zones);
     const prompt = t("Posez une question", "Ask a question");
-    dialog.innerHTML = `<header><img alt="" src="icon.svg"><div><h2 id="supportTitle">Assistant Dokkal</h2><small>${t("Réponses automatiques", "Automated answers")}</small></div><button aria-label="${t("Fermer", "Close")}" data-close>×</button></header>
+    dialog.innerHTML = `<header><img alt="" src="icon.svg"><div><h2 id="supportTitle">Assistant ${MARQUE}</h2><small>${t("Réponses automatiques", "Automated answers")}</small></div><button aria-label="${t("Fermer", "Close")}" data-close>×</button></header>
  <div class="chatBody">${replyBubble(t("Bonjour ! Comment pouvons-nous vous aider ?", "Hello! How can we help?"))}
  <div class="chatTopics">${list.map(([, title], i) => `<button data-topic="${i}">${title}</button>`).join("")}</div>
  <button class="link" data-go="help">${t("Centre d’aide", "Help centre")} ›</button><div aria-live="polite" class="chatAnswer"></div></div>
@@ -293,8 +290,8 @@ export function createSupport({ t, getZones, navigate }) {
         null,
         "",
         t(
-          "Je ne reconnais pas cette question. Essayez un thème ou contactez Dokkal sur WhatsApp.",
-          "I could not match that question. Choose a topic or contact Dokkal on WhatsApp.",
+          `Je ne reconnais pas cette question. Essayez un thème ou contactez ${MARQUE} sur WhatsApp.`,
+          `I could not match that question. Choose a topic or contact ${MARQUE} on WhatsApp.`,
         ),
       ];
       const action = {

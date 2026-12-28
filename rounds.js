@@ -14,6 +14,8 @@ export const phase = (m) =>
   !closed(m) && m.acceptee === false && m.etat !== "incident"
     ? "confirmed"
     : m.etat;
+// Jour de livraison : dans les coordonnées du proche après acceptation, ou au niveau de la mission si le serveur le donne avant.
+export const jourMission = (m) => m.proche?.jour || m.jour || "";
 export const key = (m) => m.numero + ":" + m.revision;
 export const today = () => new Date().toISOString().slice(0, 10);
 export const gnf = (n) => Number(n).toLocaleString("fr-FR").replace(/\s/g," ") + " GNF";
@@ -33,7 +35,7 @@ export function rounds(list, day = today()) {
     active,
     driving,
     day: active.filter(
-      (m) => m.proche?.jour === day || m.etat === "in_delivery",
+      (m) => jourMission(m) === day || m.etat === "in_delivery",
     ),
     fresh: active.filter((m) => phase(m) === "confirmed"),
     history: list
@@ -76,13 +78,13 @@ export function handoffMessage(result) {
 
 export function dayProgress(list, day = today()) {
   const planned = list.filter(m => m.etat !== "cancelled" &&
-    (m.proche?.jour || (closed(m) && m.date?.slice(0,10))) === day);
+    (jourMission(m) || (closed(m) && m.date?.slice(0,10))) === day);
   const done = planned.filter(closed).length;
   const total = planned.length;
   return {done, total, percent: total ? Math.floor(100 * done / total) : 0};
 }
 export function actionable(m, day = today()) {
-  return !closed(m) && (!m.proche?.jour || m.proche.jour <= day);
+  return !closed(m) && (!jourMission(m) || jourMission(m) <= day);
 }
 
 export function driverIdentity(list, api, profile = {}) {
@@ -92,6 +94,6 @@ export function driverIdentity(list, api, profile = {}) {
 }
 
 export function dailyWork(list,day=today()) {
-  const active = list.filter(m=>!closed(m) && m.proche?.jour===day);
+  const active = list.filter(m=>!closed(m) && jourMission(m)===day);
   return rounds(active,day);
 }

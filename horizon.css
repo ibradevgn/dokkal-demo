@@ -104,7 +104,7 @@ main[data-view="route"] { --panel:var(--paper) }
     background:linear-gradient(var(--night) 150px,var(--paper) 150px);
     header,.roundTop { color:white; background:var(--night); margin:0 calc(-1 * var(--pad)); padding-inline:var(--pad); border:0 }
     header { height:62px }
-    header img { content:url(dokkal-blanc.svg) }
+    header img { content:url(debz-blanc.svg) }
     header small,.driverAccount,.refresh { color:white; background:var(--glass); border:1px solid var(--rim) }
     .roundTop { padding-block:10px }
     .roundTop h1 { font-weight:630 }
@@ -195,7 +195,7 @@ nav [aria-current="page"] svg { background:var(--selection); color:var(--brand) 
 @media(max-width:759px) {
   [data-page="shop"]:has(.welcome) {
     header { height:56px }
-    header img { width:80px }
+    header img { width:64px }
     .hero { padding-block:10px 12px; border-radius:0 0 24px 24px }
     .hero h1 { font-size:clamp(20px,5.65vw,26px); margin:3px 0 0; line-height:1.04 }
     .hero .portrait { width:92px; right:9% }
@@ -405,10 +405,10 @@ html:has([data-view=route]) { overscroll-behavior-y:contain }
 
 main[data-page=driver] > .work { padding-top:16px }
 .routeBrand { display:flex; align-items:center; gap:9px; margin-bottom:10px }
-.routeBrand img { width:80px }
+.routeBrand img { width:64px }
 .routeBrand small { font:500 11px/1.6 system-ui; padding:0 7px; border-radius:20px; background:var(--glass); color:white }
 @media(min-width:760px) {
-  .routeBrand img { content:url(dokkal-entete.svg) }
+  .routeBrand img { content:url(debz-entete.svg) }
   .routeBrand small { color:var(--brand); background:var(--accent) }
   .roundTop .dayRing { background:var(--night); border-radius:50% }
 }
@@ -544,6 +544,8 @@ main .photoRemise { margin:14px 0 4px; display:grid; gap:8px }
 main .photoCadre { position:relative; height:190px; border-radius:18px; background:linear-gradient(180deg,#E9DFD3,#CDBBA6); display:flex; align-items:flex-end; justify-content:center; padding:18px 14px 30px; overflow:hidden }
 main .photoCadre img { height:130px; max-width:34%; object-fit:contain; filter:drop-shadow(0 8px 6px #0003) }
 main .photoCadre img + img { margin-left:-14px }
+main .photoCadre.photoReelle { height:auto; padding:0; background:#F5EDFA; display:block }
+main .photoCadre.photoReelle img { display:block; width:100%; height:auto; max-width:none; max-height:420px; object-fit:contain; filter:none }
 main .photoLieu { position:absolute; left:10px; bottom:8px; display:flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:#0008; color:#fff; font-size:12px }
 main .photoLieu svg { width:13px; height:13px }
 main .photoLegende { display:flex; gap:10px; align-items:center }
@@ -592,16 +594,23 @@ main .recipientLine .trajet i { font-style:normal; color:#58226E }
 #preferences .paysTexte strong { font-size:15px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
 #preferences .paysTexte small { justify-self:start; font-size:12px; line-height:1.2 }
 
-/* Confirmation d'ajout (3 s) et rebond du chiffre du panier */
-.ajoutToast { position:fixed; z-index:6; left:max(12px, calc((100% - var(--shell)) / 2 + 12px)); right:max(76px, calc((100% - var(--shell)) / 2 + 76px)); bottom:calc(70px + var(--safe)); display:flex; align-items:center; gap:10px; padding:10px 10px 10px 12px; border-radius:16px; background:#33223B; color:#fff; font:14px/1.3 system-ui,sans-serif; box-shadow:0 8px 24px #1b132033; opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity .2s, transform .2s }
-.ajoutToast.visible { opacity:1; transform:none; pointer-events:auto }
-.ajoutToast > svg { flex:none; width:22px; height:22px; padding:3px; border-radius:50%; background:#006B57; color:#fff; stroke-width:3 }
-.ajoutToast span { flex:1; min-width:0 }
-.ajoutToast strong { font-weight:650 }
-.ajoutToast button { flex:none; min-height:34px; padding:0 14px; border-radius:10px; background:#fff; color:#58226E; font-weight:700; font-size:15px }
+/* Ajout au panier (28/12/2026) : rebond sur place, panier du menu qui balance et affiche le total */
 nav sup.rebond { animation:rebond .5s ease-out }
 @keyframes rebond { 30% { transform:scale(1.45) } 60% { transform:scale(.9) } }
-@media (prefers-reduced-motion: reduce) { nav sup.rebond { animation:none } .ajoutToast { transition:none } }
+nav button.panierTotal { font-variant-numeric:tabular-nums; font-weight:650; white-space:nowrap }
+nav [data-action="cart"] svg { transform-origin:50% 85% }
+.pastilleVol { position:fixed; left:0; top:0; z-index:30; width:30px; height:30px; border-radius:50%; background:#fff; box-shadow:0 0 0 2px #98F5D4, 0 6px 14px #33223B40; display:grid; place-items:center; pointer-events:none; will-change:transform }
+.pastilleVol img { width:23px; height:23px; object-fit:contain }
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+@media (prefers-reduced-motion: no-preference) {
+  nav button.rebond svg { animation:panierBalance .55s ease-out; transform-origin:50% 85% }
+  main .quantity.pop > span { animation:chiffrePop .32s cubic-bezier(.3,1.6,.5,1) }
+  main .quantity.pop.premier { animation:stepperArrive .34s cubic-bezier(.2,1.4,.4,1) }
+}
+@keyframes panierBalance { 25% { transform:rotate(-12deg) } 55% { transform:rotate(9deg) } 80% { transform:rotate(-4deg) } }
+@keyframes chiffrePop { 40% { transform:scale(1.45) } }
+@keyframes stepperArrive { from { transform:scale(.86); opacity:.4 } }
+@media (prefers-reduced-motion: reduce) { nav sup.rebond { animation:none } }
 
 /* Compteur léger (prune sur mauve pâle), poubelle à 1, carte « dans le panier », pastille de format */
 main:not([data-page="driver"]) .quantity.selected { display:inline-flex; align-items:center; height:44px; padding:0 2px; background:#F5EDFA; border:1.5px solid #58226E; border-radius:999px; color:#58226E; box-shadow:none; gap:0 }
@@ -634,11 +643,13 @@ main .paiementCarte .securise { margin:0; display:flex; align-items:center; gap:
 main .paiementCarte .securise svg { width:20px; height:20px }
 main .recap { display:grid; gap:8px; padding:12px 14px; border-radius:14px; background:#FAF7FC; border:1px solid #EDE6F1 }
 main .recap > div { display:flex; justify-content:space-between; gap:10px; font-size:15px; color:#33223B }
+main .recap > div > :last-child { flex:none; white-space:nowrap; text-align:right }
 main .recap .recapTotal { padding-top:8px; border-top:1px solid #E6DDEB; font-weight:700 }
 main .recap .recapTotal strong { font-family:var(--display); font-size:20px; color:#58226E }
 main .paiementCarte .moyens { margin:0; display:flex; align-items:center; gap:8px; font-size:13.5px; color:#615B64 }
 main .paiementCarte .moyens svg { width:20px; height:20px; color:#58226E }
-main .paiementCarte .demoNote { font-size:12px; color:#6E6774 }
+main .paiementCarte .demoNote, main .paiementCarte .paiementNote { font-size:12px; color:#6E6774 }
+main .paiementCarte .paiementNote { display:block; margin-top:10px; line-height:1.45; font-size:max(13px, .8125rem); color:#615B64 }
 main .ensuite { margin:16px 0 0; padding:14px; border-radius:18px; background:#F5EDFA }
 main .ensuite h3 { margin:0 0 10px; font-size:15px; color:#33223B }
 main .ensuite ol { list-style:none; margin:0; padding:0; display:grid; gap:10px }
@@ -656,7 +667,7 @@ main details.vocaux summary::after { content:"›"; font-size:22px; color:#58226
 main details.vocaux[open] summary::after { transform:rotate(-90deg) }
 main details.vocaux:not([open]) { gap:0 }
 
-/* Produits : poids visible, prix au kilo, repères Dokkal, contenu détaillé */
+/* Produits : poids visible, prix au kilo, repères DEBZ, contenu détaillé */
 main .pick .poidsPastille { position:absolute; top:12px; left:12px; z-index:1; padding:2px 8px; border-radius:999px; background:#fff; color:#33223B; font:700 12px/1.5 var(--display); box-shadow:0 1px 4px #2916252e }
 main .pickInfo .prixUnite { display:block; margin:1px 0 0; font:500 12px/1.3 var(--body); color:#6E6774 }
 main .detail .prixUnite { display:block; margin:-2px 0 4px; font-size:13.5px; color:#6E6774 }
@@ -900,7 +911,7 @@ body .has-cart + [role="alert"].added:not(:empty) { width:1px; height:1px; paddi
 @keyframes messageArrive { from { opacity:0; transform:translateY(8px) } }
 @media (prefers-reduced-motion: reduce) { body [role="alert"]:not(:empty) { animation:none } }
 
-/* Fenêtre « Parler à Dokkal » : fenêtre du bas, sobre et rassurante */
+/* Fenêtre « Parler à DEBZ » : fenêtre du bas, sobre et rassurante */
 .chatSheet.contact { height:auto; max-height:92dvh; overflow:auto; background:#fff; animation:monteFenetre .28s cubic-bezier(.2,.8,.2,1) }
 .chatSheet.contact::backdrop { background:#1b1320a6 }
 @keyframes monteFenetre { from { transform:translateY(40px); opacity:0 } }
@@ -946,7 +957,8 @@ main .detail .formatPicker button[aria-pressed=true] .formatPrix { color:#58226E
 main .detail .formatPicker .meilleurPrix { display:block; position:absolute; top:-9px; left:50%; translate:-50% 0; white-space:nowrap; padding:1px 8px; border-radius:999px; background:#006B57; color:#fff; font:700 10.5px/1.6 var(--body); font-style:normal; letter-spacing:.01em }
 main .detail .formatPicker:has(.meilleurPrix) { margin-top:14px }
 main .detail .detailPhoto { position:relative }
-main .detail .detailPhoto .poidsPastille { position:absolute; left:14px; bottom:14px; padding:3px 10px; border-radius:999px; background:#fff; color:#33223B; font:700 13px/1.5 var(--display); box-shadow:0 1px 4px #2916252e }
+/* Badge de poids en haut à gauche, comme sur la carte : il ne « descend » plus à l'ouverture de la fiche (27/12/2026). */
+main .detail .detailPhoto .poidsPastille { position:absolute; left:14px; top:14px; z-index:1; padding:3px 10px; border-radius:999px; background:#fff; color:#33223B; font:700 13px/1.5 var(--display); box-shadow:0 1px 4px #2916252e }
 main .detail .livraisonPrevue { display:flex; align-items:center; gap:8px; margin:10px 0 2px; padding:9px 12px; border-radius:12px; background:#E7F6EE; color:#006B57; font-size:14px; line-height:1.35 }
 main .detail .livraisonPrevue svg { flex:none; width:18px; height:18px; color:#006B57 }
 main .detail .livraisonPrevue strong { font-weight:700 }
@@ -989,7 +1001,7 @@ main .pick .economieCarte { display:inline-block; margin-left:6px; padding:1px 7
 main .detail .badgePromo { background:#E7F6EE; color:#006B57 }
 main .pick .packContents { font-size:14px; line-height:1.35 }
 main .pick .packPour { font-size:12px; line-height:1.35 }
-/* Parler à Dokkal : plus compact, horaires sur deux lignes */
+/* Parler à DEBZ : plus compact, horaires sur deux lignes */
 .chatSheet.contact header { padding:6px 16px 2px }
 .chatSheet.contact .waChoix { gap:8px; padding-top:4px }
 .chatSheet.contact .waEquipe { margin:0 0 2px }
@@ -1113,7 +1125,7 @@ main .sessionCompte button.supprimerCompte { display:block; margin:8px auto 0; m
 .helpAnswers .etapesAide li::before { content:counter(etape); flex:none; width:24px; height:24px; border-radius:50%; background:#F1EAF5; color:#58226E; display:grid; place-items:center; font:700 13px/1 var(--display) }
 .helpTopics .sujetUrgence, .helpTopics .sujetUrgence svg { color:#AE294E }
 .helpTopics .sujetUrgence[aria-pressed=true] { background:#FCEBEF; border-color:#AE294E }
-.helpIntro .appelDokkal, .helpAnswers .appelDokkal { background:#fff; color:#58226E; border:1.5px solid #58226E }
+.helpIntro .appelDebz, .helpAnswers .appelDebz { background:#fff; color:#58226E; border:1.5px solid #58226E }
 
 /* Compte livreur : disponibilité sur la carte, gains d'abord */
 .driverProfile .identityCard .dispoChip { display:inline-flex; align-items:center; gap:8px; margin-top:12px; min-height:40px; padding:0 14px; border-radius:999px; background:#ffffff1f; color:#fff; border:0; font:600 14px var(--display) }
@@ -1253,7 +1265,6 @@ main .pick .photos.bundle.photos img + img { height:76%; margin-left:-24%; align
 /* Accessibilité (24/12/2026) : zones à toucher d'au moins 44 points là où elles étaient trop petites. */
 main button.paysChanger { min-height:44px }
 main button.paysOk { width:44px; min-height:44px }
-.ajoutToast button { min-height:44px }
 main .cartSuggestion button { width:44px; min-height:44px }
 main label:has(> input[type=checkbox]) { padding-block:10px }
 main details > summary { min-height:44px }
@@ -1560,7 +1571,244 @@ main[data-page="driver"] .work a.refuserMission { display:inline-flex; align-ite
 main[data-page="driver"] .mission label.check { flex-wrap:nowrap; align-items:center; line-height:1.35 }
 
 /* Harmonie des couleurs (25/12/2026) */
-/* Avertissement « Surprise » côté livreur : même ambre que tous les avertissements de Dokkal (au lieu de brun sur pêche) */
+/* Avertissement « Surprise » côté livreur : même ambre que tous les avertissements de DEBZ (au lieu de brun sur pêche) */
 main[data-page="driver"] .mission .caution { color:#7A4E00; background:#FFF3D6; border:1px solid #F3DFA8 }
 /* Étapes de l'Aide : police et encre de l'application (au lieu de system-ui et d'un violet presque noir) */
 .helpAnswers .etapesAide li { font-family:var(--body); color:#241F26 }
+/* Affichage à 320 px (27/12/2026) */
+/* Barre de suivi : « Confirmée » ne se coupe plus en « Confirmé / e » (article { overflow-wrap:anywhere } de style.css) */
+main .miniEtapes li { overflow-wrap:normal }
+@media (max-width:359px){ main .miniEtapes li { font-size:11px } }
+/* Ligne Notifications du compte : le sous-titre suit le titre à gauche (au lieu de l'alignement à droite de .accountRow small) */
+main .notifTexte small { margin-left:0; text-align:left }
+/* Livreur : le message « Cochez après vérification. » passe sous le texte de l'accord, aligné avec lui (au lieu d'une colonne qui l'écrasait) */
+main[data-page="driver"] .mission label.check:has(> .rideError) { flex-wrap:wrap }
+main[data-page="driver"] .mission label.check > .rideError { flex:0 0 100%; margin:0 0 0 38px }
+
+/* Barre de recherche sélectionnée : le contour s'éclaire au lieu d'un double anneau extérieur,
+   pour que la barre ne paraisse pas grossir (27/12/2026). Fond clair : contour prune. Fond prune : contour lavande. */
+main .lookup input:focus-visible { outline:none; border-color:#58226E; box-shadow:inset 0 0 0 1px #58226E; background:#fff }
+main[data-page="shop"]:has(.welcome) .lookup input:focus-visible { border-color:#F5EDFA; box-shadow:inset 0 0 0 1px #F5EDFA; background:#ffffff2e }
+
+/* Animations du 28/12/2026 (accord du fondateur). Suivi : seulement à la première ouverture (classe .anime posée par client.js). */
+@media (prefers-reduced-motion: no-preference) {
+  main .etatHero.anime .barreSuivi li { transform-origin: left center }
+  main .etatHero.anime .barreSuivi li.fait, main .etatHero.anime .barreSuivi li.enCours { animation: suiviRemplit .5s .3s cubic-bezier(.2,.8,.2,1) both }
+  main .etatHero.anime .barreSuivi li:nth-child(2) { animation-delay: .4s }
+  main .etatHero.anime .barreSuivi li:nth-child(3) { animation-delay: .5s }
+  main .etatHero.anime .barreSuivi li:nth-child(4) { animation-delay: .6s }
+  main .etatHero.anime .barreSuivi li:nth-child(5) { animation-delay: .7s }
+  main .etatHero.anime .barreSuivi li:nth-child(6) { animation-delay: .8s }
+  @keyframes suiviRemplit { from { transform: scaleX(0) } }
+  /* En route : le scooter roule trois fois puis s'arrête (pas de boucle sans fin). */
+  main .etatHero.anime[data-state="in_delivery"] .etatIcone svg { animation: suiviRoule 1.4s .3s ease-in-out 3 }
+  @keyframes suiviRoule { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-3px) } 75% { transform: translateX(3px) } }
+  /* Livrée : la coche rebondit et une petite fête prune, menthe et or éclate une fois. */
+  main .etatHero.anime[data-state="delivered"] { position: relative; overflow: hidden }
+  main .etatHero.anime[data-state="delivered"] .etatIcone { animation: suiviPop .5s .3s cubic-bezier(.2,.9,.3,1.4) both }
+  @keyframes suiviPop { from { transform: scale(.4) } }
+  main .etatHero.anime[data-state="delivered"]::after { content: ""; position: absolute; left: 38px; top: 38px; width: 6px; height: 6px; border-radius: 50%;
+    box-shadow: 0 -34px #58226E, 26px -22px #6FD9B4, 36px 6px #E3A500, 20px 30px #58226E, -14px 34px #6FD9B4, -34px 12px #E3A500, -30px -20px #58226E, 6px -40px #6FD9B4;
+    animation: suiviFete 1s .5s ease-out both; pointer-events: none }
+  @keyframes suiviFete { from { transform: scale(.2); opacity: 1 } 70% { opacity: 1 } to { transform: scale(1.6); opacity: 0 } }
+  /* Toucher : le bouton s'enfonce légèrement. */
+  :where(main button:not(:disabled)) { transition: transform .12s ease-out }
+  :where(main button:not(:disabled)):active { transform: scale(.97) }  /* faible priorité : les appuis existants (.94, .96) restent */
+}
+
+
+/* Des États-Unis : achat à la demande (28/12/2026), derrière ACHAT_US_OUVERT dans achatUS.js */
+main .usaAutre { display:flex; justify-content:center; align-items:center; gap:10px }
+main .usaAutre svg { width:20px; height:20px }
+main .usaRassure { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 6px; margin:10px 0 0; font-size:12.5px; font-weight:600; color:#006B57 }
+main .usaRassure svg { width:15px; height:15px }
+main .usaRassure > span { color:#B9B3BC }
+main .usaRassure.clair { color:#615B64; font-weight:500 }
+
+/* Demande */
+main .usaFil { list-style:none; display:flex; gap:6px; margin:4px 0 16px; padding:0 }
+main .usaFil li { flex:1; display:flex; align-items:center; gap:6px; padding:8px; border-radius:12px; background:#F8F7F6; font-size:12.5px; font-weight:650; color:#615B64; line-height:1.2 }
+main .usaFil li span { width:22px; height:22px; flex:none; display:grid; place-items:center; border-radius:50%; background:#E8E5E9; color:#241F26; font-size:12px }
+main .usaFil li.actif { background:#F5EDFA; color:#58226E } main .usaFil li.actif span { background:#58226E; color:#fff }
+main .usaForm { display:grid; gap:12px }
+main .usaPhoto { display:grid !important; justify-items:center; gap:4px; padding:26px 16px; border-radius:20px; border:2px dashed #C8A3FF; background:#FBF7FE; color:#58226E; text-align:center; cursor:pointer }
+main .usaPhoto svg { width:40px; height:40px; stroke-width:1.6; margin-bottom:6px }
+main .usaPhoto strong { font:800 18px/1.2 var(--display) } main .usaPhoto span { font-size:14px; color:#615B64; font-weight:500 }
+main .usaPhotoJointe { display:grid; grid-template-columns:96px 1fr; gap:14px; align-items:center; padding:10px; border-radius:18px; background:#E7F6EE }
+main .usaPhotoJointe img { width:96px; height:96px; object-fit:cover; border-radius:14px; background:#fff }
+main .usaPhotoJointe strong { display:flex; align-items:center; gap:6px; color:#006B57; font-size:15px }
+main .usaPhotoJointe strong svg { width:18px; height:18px }
+main .usaPhotoJointe .link { display:inline-flex; align-items:center; min-height:44px; margin-right:12px; color:#58226E; font-weight:700; cursor:pointer }
+main .usaMicro { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:10px 14px; border-radius:16px; border:1px solid #E8E5E9; background:#fff; color:#241F26; font:500 15px/1.3 var(--body); text-align:left }
+main .usaMicro svg { width:24px; height:24px; color:#58226E; flex:none } main .usaMicro strong { color:#58226E }
+main .usaLien summary { display:flex; align-items:center; gap:8px; min-height:44px; color:#58226E; font-weight:650; font-size:14.5px; cursor:pointer; list-style:none }
+main .usaLien summary::-webkit-details-marker { display:none }
+main .usaLien summary svg { width:18px; height:18px }
+main .usaLien input { margin-top:4px }
+main .usaPrecis small { font-weight:500; color:#615B64 }
+main .usaForm textarea { width:100%; box-sizing:border-box; font:500 15px/1.4 var(--body); padding:12px; margin-top:6px; border-radius:14px; border:1px solid #D9D3DC; resize:vertical }
+main .usaVille { border:0; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px }
+main .usaVille legend { width:100%; margin-bottom:8px; font-weight:700; font-size:15px; color:#241F26 }
+main .usaVilleLigne > label:not(.usaQte) { position:relative }
+main .usaVilleLigne > label:not(.usaQte) input { position:absolute; opacity:0; inset:0; margin:0 }
+main .usaVilleLigne > label:not(.usaQte) span { display:flex; align-items:center; min-height:44px; padding:0 18px; border-radius:999px; border:1.5px solid #D9D3DC; background:#fff; font-weight:700; color:#241F26 }
+main .usaVilleLigne > label:not(.usaQte) input:checked + span { border-color:#58226E; background:#58226E; color:#fff }
+main .usaVilleLigne > label:not(.usaQte) input:focus-visible + span { outline:3px solid #C8A3FF; outline-offset:2px }
+main .usaWa { margin-top:10px }
+main .usaInterdits { margin:8px 0; font-size:14px; color:#615B64 }
+main .usaInterdits summary { min-height:44px; display:flex; align-items:center; font-weight:600; color:#58226E; cursor:pointer }
+main .usaInterdits p { margin:0 0 8px; line-height:1.45 }
+
+/* Liste et devis */
+main .usaTete { display:grid; grid-template-columns:56px 1fr; gap:12px; align-items:center }
+main .usaTete h2 { margin:0 0 2px } main .usaTete small { color:#615B64; font-size:13px }
+main .usaVignette { width:56px; height:56px; border-radius:14px; object-fit:cover; display:grid; place-items:center; background:#F5EDFA; color:#58226E }
+main .usaCarte .wide { margin-top:6px; display:flex; justify-content:center; align-items:center; gap:6px }
+main .usaCarte .wide svg { width:16px; height:16px }
+main .usaDevis { margin-top:12px }
+main .usaTotal { display:grid; gap:2px; margin:12px 0 4px; padding:14px; border-radius:16px; background:#F5EDFA }
+main .usaTotal small { font-size:13px; font-weight:600; color:#615B64 }
+main .usaTotal strong { font:800 26px/1.15 var(--display); color:#58226E; font-variant-numeric:tabular-nums }
+main .usaTotal span { font-size:13px; color:#615B64 }
+main .usaDetail summary { min-height:44px; display:flex; align-items:center; font-weight:650; color:#58226E; cursor:pointer }
+main .usaLignes { display:grid; grid-template-columns:1fr auto; gap:8px 0; margin:0; font-size:14px }
+main .usaLignes dt { color:#615B64 } main .usaLignes dd { margin:0; padding-left:12px; text-align:right; font-variant-numeric:tabular-nums; color:#241F26; white-space:nowrap }
+main .usaInfos { list-style:none; margin:6px 0 12px; padding:0; display:grid; gap:10px; font-size:14px; line-height:1.4; color:#241F26 }
+main .usaInfos li { display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:start }
+main .usaInfos svg { width:20px; height:20px; color:#58226E }
+main .usaAlerte { margin:0 0 14px; padding:12px 14px; border-radius:14px; background:#FFF3D6; color:#5C3B00; font-size:14px; line-height:1.45 }
+main .usaAlerte p { margin:0 } main .usaAlerte p + p { margin-top:6px }
+main .usaPaiement fieldset { border:0; margin:0 0 6px; padding:0; display:grid; gap:8px }
+main .usaPaiement legend { font:700 16px/1.3 var(--display); margin-bottom:8px; color:#241F26 }
+main .usaMoyen { display:grid !important; grid-template-columns:22px 34px 1fr; align-items:center; gap:10px; min-height:56px; padding:8px 14px; border-radius:16px; border:1.5px solid #E8E5E9; background:#fff; font-weight:700 }
+main .usaMoyen:has(input:checked) { border-color:#58226E; background:#F5EDFA }
+main .usaMoyen input { width:20px; height:20px; margin:0; accent-color:#58226E }
+main .usaMoyen > svg { width:26px; height:26px; color:#58226E; justify-self:center }
+main .usaMoyen .omLogo { width:34px; height:34px; font-size:12px }
+main .usaMoyen small { display:block; font-weight:500; color:#615B64; font-size:13px }
+main .usaRefus { display:block; margin:4px auto 0; min-height:44px; color:#615B64 }
+main .usaSuivi li > div { display:grid; gap:2px }
+main .usaSuivi .usaDetailEtape { margin:0; color:#615B64; font-size:12.5px; font-weight:500 }
+main .usaRassure { gap:6px 14px } main .usaRassure > span { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; color:inherit }
+main .usaVille { display:block } main .usaVille legend { margin-bottom:8px }
+main .usaVilleLigne { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+main .usaFil { margin-top:10px }
+main .usaLien summary { justify-content:flex-start; text-align:left }
+main .usaVilleLigne > label { margin:0; padding:0; min-height:0 }
+
+/* Entrée : vignette « Des USA » dans les rayons, clients en Guinée seulement */
+main .departments.avecUS { grid-template-columns:repeat(5,1fr); gap:4px }
+main .departments.avecUS button { font-size:12.5px; letter-spacing:-.01em }
+main .rayonUS span { position:relative; color:#58226E }
+main .rayonUS i { position:absolute; right:-4px; top:-4px; font-style:normal; font-size:14px; line-height:1; background:#fff; border-radius:50%; padding:2px; box-shadow:0 0 0 1px #E8E5E9 }
+main .usaTitreListe { margin:22px 0 10px; font:700 17px/1.3 var(--display); color:#241F26 }
+main .usaTitreListe:first-of-type { margin-top:8px }
+
+/* Suivi d’un achat des États-Unis (28/12/2026) : trajet, date d’arrivée, ce que le client doit faire, code secret le jour J */
+main .usaSuiviCarte { display:grid; gap:10px; margin:12px 0 14px; padding:16px; border-radius:20px; background:#fff; border:1px solid #E8E5E9 }
+main .usaSuiviCarte .usaTete h2 { margin:0; font:700 16px/1.3 var(--display); color:#241F26 }
+main .usaPhrase { margin:4px 0 0; font:800 20px/1.25 var(--display); color:#241F26 }
+main .usaSuiviCarte.fini .usaPhrase { color:#006B57 }
+main .usaQuand { display:flex; align-items:center; gap:8px; margin:0; font-size:15px; color:#4A444D }
+main .usaQuand svg { width:20px; height:20px; color:#58226E; flex:none }
+main .usaSuiviCarte.fini .usaQuand svg { color:#006B57 }
+main .usaQuand strong { color:#241F26 }
+main .usaTrajet { margin:10px 4px 0 }
+main .usaPiste { position:relative; height:6px; margin:16px 10px 10px; border-radius:3px; background:#EEE9F1 }
+main .usaPiste > i { position:absolute; inset:0 auto 0 0; border-radius:3px; background:linear-gradient(90deg,#C8A3FF,#58226E) }
+main .usaSuiviCarte.fini .usaPiste > i { background:#006B57 }
+main .usaPiste > .usaRepere { position:absolute; top:50%; width:14px; height:14px; margin:-7px 0 0 -7px; padding:0; box-sizing:border-box; border-radius:50%; background:#fff; border:2px solid #D9D3DC }
+main .usaPiste > .usaRepere.atteint { border-color:#58226E; background:#58226E }
+main .usaSuiviCarte.fini .usaPiste > .usaRepere.atteint { border-color:#006B57; background:#006B57 }
+main .usaVehicule { position:absolute; top:50%; width:36px; height:36px; margin:-18px 0 0 -18px; display:grid; place-items:center; border-radius:50%; background:#58226E; color:#fff; box-shadow:0 0 0 4px #fff, 0 4px 12px rgba(88,34,110,.35) }
+main .usaVehicule svg { width:20px; height:20px }
+main .usaLieux { display:flex; justify-content:space-between; font-size:12.5px; font-weight:600; color:#8A848D }
+main .usaLieux span.atteint { color:#241F26 }
+main .usaLieux span:nth-child(2) { text-align:center } main .usaLieux span:last-child { text-align:right }
+main .usaAFaire { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:start; margin:0 0 14px; padding:14px; border-radius:16px; background:#F5EDFA; color:#241F26 }
+main .usaAFaire > svg { width:24px; height:24px; color:#58226E }
+main .usaAFaire.fini { background:#E7F6EE } main .usaAFaire.fini > svg { color:#006B57 }
+main .usaAFaire strong { font:700 15px/1.3 var(--display) } main .usaAFaire p { margin:2px 0 0; font-size:14px; line-height:1.4; color:#4A444D }
+main .usaCode { margin:0 0 14px; padding:16px; border-radius:18px; background:#33223B; color:#fff; text-align:center }
+main .usaCode small { font-size:13px; font-weight:600; color:var(--mint); text-transform:uppercase; letter-spacing:.06em }
+main .usaCode > strong { display:flex; justify-content:center; gap:10px; margin:10px 0 }
+main .usaCode > strong span { width:48px; height:58px; display:grid; place-items:center; border-radius:12px; background:rgba(255,255,255,.12); font:800 30px/1 var(--display) }
+main .usaCode p { margin:0; font-size:14px; line-height:1.45; color:#E9E2EE }
+main .usaEtapes { margin:0 0 12px; border-top:1px solid #E8E5E9; border-bottom:1px solid #E8E5E9 }
+main .usaEtapes summary { display:flex; align-items:center; gap:8px; min-height:52px; font-weight:700; color:#241F26; cursor:pointer }
+main .usaEtapes summary small { color:#615B64; font-weight:500 }
+main .usaEtapes .orderSteps { border-top:0; margin-top:0 }
+main .usaAutre + .usaAutre { margin-top:10px }
+main .usaPiste > i { background:#58226E }
+main .usaEtapes summary small::before { content:"· " }
+main .usaCode p strong { color:#fff }
+@media (max-width:359px) { main .usaLieux { font-size:11px; letter-spacing:-.01em } main .usaVehicule { width:32px; height:32px; margin:-16px 0 0 -16px } }
+
+/* Carte produit stable (28/12/2026) : même disposition avant et après l'ajout ; seul le bouton change, à la même place et à la même taille
+   (« + Ajouter » et « − 1 + » font tous deux 90 px, 82 px sur petit téléphone). */
+main .pick .quantity, main .pick .quantity.selected { box-sizing:border-box; width:90px; height:44px; justify-content:space-between }
+main .pick .quantity:not(.selected) button[data-action^="add:"] { width:100%; height:44px; padding-inline:6px; gap:4px }
+main .pick .quantity.selected { padding:0 1px }
+main .pick .quantity.selected button[data-action] { min-width:32px; width:32px }
+main .pick .quantity.selected > span { min-width:20px }
+main .pick .formatPicker button { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:0 6px }
+main .formatPicker .formatPastille { position:static; display:inline-block; min-width:18px; height:18px; padding:0 5px; font-size:11.5px; line-height:18px }
+@media(max-width:374px) {
+  main .pick .quantity, main .pick .quantity.selected { width:82px }
+  main .pick .quantity.selected button[data-action] { min-width:28px; width:28px }
+}
+main .pickInfo strong.enGNF { overflow-wrap:normal; word-break:normal }
+main .pickInfo strong.enGNF .devise { font-size:.6em; font-weight:750; letter-spacing:0; color:inherit }
+@media(max-width:374px) { main .pick .pickInfo strong.enGNF { font-size:18px } }
+
+/* Des États-Unis : la quantité a la même forme que les choix de ville (pilule de 44 px, même bordure). */
+main .usaChoix { display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px 18px }
+main .usaChoix .usaVille { flex:0 1 auto }
+main .usaQte { display:grid !important; gap:8px; margin:0 }
+main .usaEtiquette, main .usaVille legend { font-weight:700; font-size:15px; color:#241F26; margin:0 }
+main .usaVille legend { margin-bottom:8px }
+main .usaCompteur { display:flex; align-items:center; height:44px; border-radius:999px; border:1.5px solid #D9D3DC; background:#fff; overflow:hidden }
+main .usaCompteur button { width:44px; height:44px; min-height:0; padding:0; border:0; background:transparent; color:#58226E; font:700 22px/1 var(--display); border-radius:0 }
+main .usaCompteur button:disabled { color:#C9C3CC }
+main .usaCompteur output { min-width:28px; text-align:center; font:700 17px/1 var(--display); color:#241F26 }
+
+/* Choix de ville : même style que les onglets de la page Produits (blanc et liseré clair ; choisi : lilas, liseré violet, coche). */
+main .usaVilleLigne > label:not(.usaQte) span { gap:5px; min-height:44px; padding:0 15px; border-radius:24px; border:1px solid #D9CDE0; background:#fff; color:#4A3F50; font:600 14px/21px var(--body) }
+main .usaVilleLigne > label:not(.usaQte) span svg { display:none; width:15px; height:15px; stroke-width:2.4 }
+main .usaVilleLigne > label:not(.usaQte) input:checked + span { border:1.5px solid #58226E; background:#F1EAF5; color:#58226E; font-weight:700 }
+main .usaVilleLigne > label:not(.usaQte) input:checked + span svg { display:inline }
+main .usaCompteur { border:1px solid #D9CDE0; border-radius:24px }
+
+/* Des États-Unis · animation du suivi (28/12/2026), une fois par état, jamais si le téléphone demande moins de mouvement. */
+main .usaBienvenue { margin:-4px 0 0; font-size:14.5px; font-weight:600; color:#006B57 }
+main .usaFete { position:absolute; left:100%; top:50%; width:0; height:0; pointer-events:none }
+main .usaFete i { position:absolute; width:8px; height:8px; margin:-4px; border-radius:2px; background:var(--c); opacity:0 }
+main .usaFete i:nth-child(3n) { border-radius:50% } main .usaFete i:nth-child(4n) { width:4px; height:9px }
+@media (prefers-reduced-motion: no-preference) {
+  main .usaSuiviCarte.anime .usaPhrase, main .usaSuiviCarte.anime .usaBienvenue { animation:usaMonte .5s .1s cubic-bezier(.2,.8,.2,1) both }
+  main .usaSuiviCarte.anime .usaBienvenue { animation-delay:1.3s }
+  @keyframes usaMonte { from { opacity:0; transform:translateY(8px) } }
+  main .usaSuiviCarte.anime .usaPiste > i { animation:usaRemplit .9s .3s cubic-bezier(.3,.7,.2,1) both }
+  @keyframes usaRemplit { from { width:var(--depuis) } to { width:var(--vers) } }
+  main .usaSuiviCarte.anime .usaVehicule { animation:usaAvance .9s .3s cubic-bezier(.3,.7,.2,1) both }
+  @keyframes usaAvance { from { left:var(--depuis) } to { left:var(--vers) } }
+  main .usaSuiviCarte.anime[data-etat=vol] .usaVehicule svg { animation:usaVole 1.1s 1.2s ease-in-out 2 }
+  @keyframes usaVole { 50% { transform:translateY(-3px) rotate(-6deg) } }
+  main .usaSuiviCarte.anime[data-etat=livraison] .usaVehicule svg { animation:suiviRoule 1.2s 1.2s ease-in-out 3 }
+  main .usaSuiviCarte.anime ~ .usaCode strong span { animation:usaChiffre .45s cubic-bezier(.2,.9,.3,1.4) both }
+  main .usaSuiviCarte.anime ~ .usaCode strong span:nth-child(1) { animation-delay:1.1s }
+  main .usaSuiviCarte.anime ~ .usaCode strong span:nth-child(2) { animation-delay:1.2s }
+  main .usaSuiviCarte.anime ~ .usaCode strong span:nth-child(3) { animation-delay:1.3s }
+  main .usaSuiviCarte.anime ~ .usaCode strong span:nth-child(4) { animation-delay:1.4s }
+  @keyframes usaChiffre { from { opacity:0; transform:translateY(10px) scale(.7) } }
+  /* Livré : la barre devient verte jusqu'à la maison, la maison s'allume, une fête éclate une fois. */
+  main .usaSuiviCarte.anime.fini .usaRepere.maison { animation:usaMaison .55s 1.05s cubic-bezier(.2,.9,.3,1.6) both }
+  @keyframes usaMaison { from { transform:scale(.4) } 60% { transform:scale(1.7) } }
+  main .usaSuiviCarte.anime.fini .usaRepere.maison::after { content:""; position:absolute; inset:-9px; border-radius:50%; border:2px solid #6FD9B4; opacity:0; animation:cocheOnde .9s 1.15s ease-out }
+  main .usaSuiviCarte.anime .usaFete i { animation:usaConfetti 1.3s calc(1.1s + var(--d)) cubic-bezier(.15,.7,.3,1) both }
+  @keyframes usaConfetti { 0% { opacity:1; transform:translate(0,0) rotate(0) scale(.6) } 70% { opacity:1 } 100% { opacity:0; transform:translate(var(--x),calc(var(--y) + 40px)) rotate(220deg) scale(1) } }
+  main .usaSuiviCarte.anime.fini .usaQuand svg { animation:suiviPop .5s 1.2s cubic-bezier(.2,.9,.3,1.4) both }
+  main .usaSuiviCarte.anime ~ .usaAFaire { animation:usaMonte .5s .6s cubic-bezier(.2,.8,.2,1) both }
+}
+main .usaSuiviCarte { position:relative }
+main .usaPiste { overflow:visible }

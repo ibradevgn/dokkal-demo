@@ -4,7 +4,7 @@ main.entry[data-page]{min-height:100dvh;padding:calc(14px + env(safe-area-inset-
 .entryBar,.providers,.entryOr,.entryLang{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .entryBar small,.entryHint{font-size:13px;color:var(--brand);background:var(--accent);padding:5px 10px;border-radius:16px}
 .entryBar{margin-bottom:clamp(18px,5vh,52px)}
-.entryLogo{width:108px}
+.entryLogo{width:86px}
 .entryLang,.entry .guest{border:1px solid var(--line);color:var(--brand);background:white}
 .entry .entryLang{color:white;background:#ffffff14;border-color:#ffffff60;border-radius:30px;font-size:14px}
 .entryLink{background:transparent;color:var(--brand);font-size:15px;padding:8px 0;min-height:44px}
@@ -14,7 +14,7 @@ main.entry[data-page]{min-height:100dvh;padding:calc(14px + env(safe-area-inset-
 .entry p{margin:12px 0 22px;line-height:1.48;color:var(--secondary)}
 .entry form{margin-top:18px}
 .entry label{display:block;margin:13px 0 0}
-.entry input:not([type=checkbox]),.entry select{font-size:16px;margin:5px 0 0;width:100%;min-height:50px;background:#fff;scroll-margin-block:80px}
+.entry input:not([type=checkbox]),.entry select{font-size:16px;margin:5px 0 0;width:100%;min-height:50px;background-color:#fff;scroll-margin-block:80px}
 .entry .wide{font:610 17px var(--display);min-height:52px;border-radius:28px;margin:17px 0 0}
 .entry form small{display:block;margin-top:8px;color:var(--secondary)}
 .entry details{margin-top:14px;font-size:14px}
@@ -162,7 +162,7 @@ main.entry[data-page]{min-height:100dvh;padding:calc(14px + env(safe-area-inset-
 @keyframes eclat{0%{left:-40%}30%,100%{left:120%}}
 @media(prefers-reduced-motion:reduce){.trajetAccueil::before,.trajetAccueil .etoiles,.trajetAccueil .arcFlux,.trajetAccueil .onde,.trajetAccueil .arriveeCoeur,.notifLivraison,.notifLivraison strong svg,.entry[data-page=intro] h1,.entry[data-page=intro] h1 em,.entry[data-page=intro] .trajetAccueil~p,.entry[data-page=intro] .garanties li,.entry[data-page=intro] .entryChoices>*,.entryChoices>.wide::after{animation:none}.trajetAccueil .arcTrace{animation:none;stroke-dashoffset:0}.trajetAccueil svg circle[fill="url(#traine)"]{display:none}}
 .entryWrap h1{text-wrap:balance}.entryWrap p,.entryWrap li{text-wrap:pretty}
-/* Accueil : « Qui est derrière Dokkal ? » (25/12/2026) */
+/* Accueil : « Qui est derrière DEBZ ? » (25/12/2026) */
 .quiDerriere{margin:0 0 16px;padding:14px 16px;border-radius:20px;background:#ffffff12;border:1px solid #ffffff30}
 .quiDerriere h2{margin:0 0 10px;font:700 16px/1.2 var(--display);color:var(--or,#FFC94D)}
 .quiPersonne{display:flex;align-items:center;gap:12px}
@@ -178,3 +178,7 @@ main.entry[data-page=intro]{overflow-x:clip}
 /* Accueil, petit téléphone : « Maman a reçu ses courses » passe à la ligne au lieu d'être coupé. */
 .notifLivraison strong{white-space:normal;line-height:1.2}
 .notifLivraison small{white-space:normal}
+
+/* Accueil client (28/12/2026, accord du fondateur) : bouton principal toujours visible en bas, espace sous la notification d’exemple. */
+.entry[data-page=intro] .trajetAccueil{margin-bottom:20px}
+.entry[data-page=intro] .entryChoices{position:sticky;bottom:0;z-index:5;margin:8px calc(-1 * max(22px,var(--pad))) 0;padding:22px max(22px,var(--pad)) calc(6px + env(safe-area-inset-bottom));background:linear-gradient(#33223B00,#33223B 30%)}

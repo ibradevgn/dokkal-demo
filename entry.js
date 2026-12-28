@@ -1,3 +1,4 @@
+import { MARQUE } from "./marque.js";
 import {steps} from "./access.js";
 import {esc,button as btn,field,submit,consent,icon} from "./ui.js";
 import {drapeau} from "./pays.js";
@@ -8,7 +9,7 @@ const VILLES={US:"New York",CA:"Montréal",FR:"Paris",BE:"Bruxelles",ES:"Madrid"
 // Trois groupes de points qui scintillent à tour de rôle.
 const POINTS=[0,1,2].map(g=>`<g class="etoiles e${g}">`+Array.from({length:150},(_,i)=>{if(i%3!==g)return "";const x=12+(i%25)*12.2,y=14+Math.floor(i/25)*25+((i*37)%9);return (i*53)%7<3?"":`<circle cx="${x.toFixed(1)}" cy="${y}" r="1.3"/>`}).join("")+"</g>").join("");
 const ARC="M62 58Q160-12 256 122";
-// « Qui est derrière Dokkal ? » (25/12/2026). À remplir par le fondateur : son nom tel qu'il veut le montrer
+// « Qui est derrière DEBZ ? » (25/12/2026). À remplir par le fondateur : son nom tel qu'il veut le montrer
 // et le nom d'une photo placée dans public/ (par exemple "fondateur.webp"). Vides : le logo et « New York · Mamou ».
 export const FONDATEUR = { nom: "", photo: "" };
 export const entryPages = ["unknown","intro","login","code","register","ready","accessHelp","provider","phone"];
@@ -24,8 +25,8 @@ const APPLE='<svg class="logoFournisseur" viewBox="0 0 24 24" aria-hidden="true"
 const GOOGLE='<svg class="logoFournisseur" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.6 3.8-5.4 3.8-3.3 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#34A853" d="M3.5 7.5l3.2 2.3C7.5 7.7 9.6 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.4 12 2.4 8.3 2.4 5.1 4.5 3.5 7.5z" opacity="0"/><path fill="#FBBC05" d="M2.4 12c0 1.6.4 3.1 1.1 4.5l3.3-2.6C6.6 13.3 6.5 12.7 6.5 12s.1-1.3.3-1.9L3.5 7.5C2.8 8.9 2.4 10.4 2.4 12z"/><path fill="#4285F4" d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.5-2.3 3.2l3.2 2.5c1.9-1.8 2.9-4.4 2.9-8z"/><path fill="#34A853" d="M12 21.6c2.6 0 4.8-.9 6.3-2.4l-3.2-2.5c-.8.6-1.9 1-3.1 1-2.4 0-4.4-1.6-5.2-3.8l-3.3 2.6c1.6 3.1 4.8 5.1 8.5 5.1z"/></svg>';
 export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destination,terms,pays}) {
   const back = action => btn(action,t("‹ Retour","‹ Back"),"entryLink");
-  const brand = '<img class="entryLogo" src="dokkal-blanc.svg" alt="Dokkal">';
-  const test = api ? t("Pilote local","Local pilot") : t("Démo","Demo");
+  const brand = `<img class="entryLogo" src="debz-blanc.svg" alt="${MARQUE}">`;
+  const test = api ? "" : t("Démo","Demo");
   const title = (heading,desc)=>`<h1>${heading}</h1><p>${desc}</p>`;
   const progress=mode==="returning" ? "" : provider
     ? steps([t("Compte","Account"),t("Profil","Profile")],["login","register"].indexOf(page === "provider" ? "login" : page))
@@ -53,17 +54,17 @@ export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destin
       <span class="ville arrivee">${drapeau("GN")}Mamou</span></div>
       <div class="notifLivraison" role="img" aria-label="${t("Exemple : Maman a reçu ses courses à Mamou","Example: Mum received her groceries in Mamou")}">
         <img src="sac-subhada.webp" alt="">
-        <div><strong>${icon("check")}${t("Maman a reçu ses courses","Mum got her groceries")}</strong><small>Mamou · ${t("à l’instant","just now")}</small></div>
+        <div><strong>${icon("check")}${t("Maman a reçu ses courses","Mum got her groceries")}</strong><small>${t("Exemple de livraison","Delivery example")}</small></div>
         ${btn("ecouterMerci",icon("play")+t("Merci","Thanks"),"ecouterMerci")}
       </div>
     </div>
     <h1>${t("Même loin,","Even from afar,")}<br>${t("prenez soin","take care of")}<br><em>${t("des vôtres.","your loved ones.")}</em></h1>
     <p>${t("Riz, huile, sucre… livrés à la porte de vos proches à Mamou.","Rice, oil, sugar… delivered to your loved ones’ door in Mamou.")}</p>
     <section class="quiDerriere" aria-labelledby="quiDerriereTitre">
-      <h2 id="quiDerriereTitre">${t("Qui est derrière Dokkal&nbsp;?","Who is behind Dokkal?")}</h2>
-      <div class="quiPersonne"><img src="${esc(FONDATEUR.photo || "icon.svg")}" alt=""><div><strong>${esc(FONDATEUR.nom || "Dokkal")}</strong><small>${FONDATEUR.nom ? t("Fondateur · New York","Founder · New York") : "New York · Mamou"}</small></div></div>
+      <h2 id="quiDerriereTitre">${t(`Qui est derrière ${MARQUE}&nbsp;?`,`Who is behind ${MARQUE}?`)}</h2>
+      <div class="quiPersonne"><img src="${esc(FONDATEUR.photo || "icon.svg")}" alt=""><div><strong>${esc(FONDATEUR.nom || `${MARQUE}`)}</strong><small>${FONDATEUR.nom ? t("Fondateur · New York","Founder · New York") : "New York · Mamou"}</small></div></div>
       <p>${t("Une équipe à Mamou achète au marché et livre chez vos proches.","A team in Mamou shops at the market and delivers to your loved ones.")}</p>
-      <ul><li class="rembourse">${t("Remboursé si non livré","Refunded if not delivered")}</li><li>${t("Réponse 8 h – 22 h","Replies 8 am – 10 pm")}</li></ul>
+      <ul><li class="rembourse">${t("Remboursé si non livré","Refunded if not delivered")}</li><li>${t("Réponse 24 h/24","Replies 24/7")}</li></ul>
     </section>
     <ul class="garanties">
       <li>${icon("check")}${t("Livré à la porte","Door delivery")}</li>
@@ -73,22 +74,22 @@ export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destin
     <div class="entryChoices">${btn("guest",t("Découvrir les produits","Explore products")+icon("arrow"))}
     ${btn("returning",t("Déjà client ? <strong>Se connecter</strong>","Already a customer? <strong>Sign in</strong>"),"entryLink")}</div>`;
   if (page==="login") return panel("entryBack",
-    title(mode==="returning"?t("Bon retour !","Welcome back!"):t("Bienvenue chez Dokkal","Welcome to Dokkal"),
+    title(mode==="returning"?t("Bon retour !","Welcome back!"):t(`Bienvenue chez ${MARQUE}`,`Welcome to ${MARQUE}`),
     destination==="address"?t("Votre panier et votre destinataire sont gardés. Identifiez-vous pour confirmer votre commande.","Your cart and recipient are saved. Sign in to confirm your order."):t("Créez votre compte ou reconnectez-vous en un instant, sans mot de passe.","Sign up or sign back in instantly, no password."))+
     (!api?`<div class="providers">${btn("provider:Apple",APPLE+t("Continuer avec Apple","Continue with Apple")+"<small>"+t("Simulation","Preview")+"</small>","guest fournisseur apple")}${btn("provider:Google",GOOGLE+t("Continuer avec Google","Continue with Google")+"<small>"+t("Simulation","Preview")+"</small>","guest fournisseur google")}${btn("phone",icon("phone")+t("Continuer avec mon numéro","Continue with my phone number"),"guest fournisseur telephone")}</div><div class="entryOr">${t("ou par e-mail","or use email")}</div>`:"")+
     `<form data-action="send">${field("contact",t("Adresse e-mail","Email address"),`type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="190" placeholder="nom@example.invalid" value="${esc(contact)}"`)}
-    <small>${api?t("Utilisez une adresse de test du pilote.","Use a pilot test email."):t("Aucun e-mail envoyé. Utilisez une adresse fictive.","No email is sent. Use a fictional address.")}</small>
+    <small>${api?t("Nous vous envoyons un code à 6 chiffres par e-mail.","We will email you a 6-digit code."):t("Aucun e-mail envoyé. Utilisez une adresse fictive.","No email is sent. Use a fictional address.")}</small>
     ${submit(api?t("Recevoir le code","Get code"):t("Continuer","Continue"))}</form>
     ${btn("accessHelp",t("Besoin d’aide pour vous connecter ?","Need help signing in?"),"entryLink")}`);
   if (page==="unknown") return panel("entryCancel",title(t("Aucun compte trouvé","No account found"),
-    t("Aucun compte Dokkal n’est associé à ","No Dokkal account is linked to ")+esc(maskedEmail(contact))+".")+
+    t(`Aucun compte ${MARQUE} n’est associé à `,`No ${MARQUE} account is linked to `)+esc(maskedEmail(contact))+".")+
     btn("newProfile",t("Créer mon compte","Create my account"))+btn("entryCancel",t("Utiliser une autre adresse","Use another email"),"entryLink"));
   if (page==="accessHelp") return panel("entryLogin",title(t("Retrouver mon compte","Recover my account"),
     t("Entrez l’adresse utilisée à l’inscription. Un nouveau code vous permet de vous reconnecter sans mot de passe.","Enter the address you used to sign up. A fresh code lets you sign back in without a password."))+
     `<form data-action="send">${field("contact",t("Adresse e-mail","Email address"),`type="email" autocomplete="email" autocapitalize="none" maxlength="190" placeholder="nom@example.invalid" value="${esc(contact)}"`)}
     ${api?"":`<small>${t("Pour essayer un compte existant : ","To try an existing account: ")}${demoEmail}</small>`}
     ${submit(t("Recevoir un nouveau code","Get a new code"))}</form>
-    <a class="aideWa entryWa" href="https://wa.me/19295419405?text=${encodeURIComponent(t("Bonjour Dokkal, je n’arrive pas à me connecter.","Hello Dokkal, I cannot sign in."))}" target="_blank" rel="noopener noreferrer">${icon("phone")}${t("Écrire à Dokkal sur WhatsApp","Message Dokkal on WhatsApp")}</a>`+
+    <a class="aideWa entryWa" href="https://wa.me/19295419405?text=${encodeURIComponent(t(`Bonjour ${MARQUE}, je n’arrive pas à me connecter.`,`Hello ${MARQUE}, I cannot sign in.`))}" target="_blank" rel="noopener noreferrer">${icon("phone")}${t(`Écrire à ${MARQUE} sur WhatsApp`,`Message ${MARQUE} on WhatsApp`)}</a>`+
     btn("entryLogin",t("Revenir à la connexion","Return to sign in"),"entryLink"));
   if (page==="phone") return panel("entryLogin",title(t("Votre numéro","Your phone number"),t("Nous vous envoyons un code par SMS ou WhatsApp. Aucun mot de passe.","We send you a code by SMS or WhatsApp. No password."))+
     `<form data-action="send"><label>${t("Numéro de téléphone","Phone number")}<input required name="telephone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" pattern="\\+?[0-9 ]{8,18}" placeholder="+1 929 000 0000 · +224 620 00 00 00"></label>
@@ -96,7 +97,7 @@ export function entryView({page,api,t,contact,lang,iso,mode,provider,name,destin
     ${submit(t("Recevoir le code","Get the code"))}</form>`);
   if (page==="provider") return panel("entryLogin",title(provider,t("Démonstration uniquement. Aucun compte externe n’est connecté et aucun mot de passe n’est demandé.","Preview only. No external account is connected and no password is requested."))+btn("providerDemo",t("Simuler avec un profil fictif","Try a fictional profile")));
   if (page==="code") return panel("entryLogin",title(String(contact).includes("@")?t("Vérifiez votre e-mail","Check your email"):t("Vérifiez vos messages","Check your messages"),esc(maskedEmail(contact)))+
-    `<div class="entryHint">${api?t("Code de test disponible dans le terminal du pilote.","Find your test code in the pilot terminal."):t("Code de démonstration · <strong>123456</strong>","Demo code · <strong>123456</strong>")}</div>
+    `<div class="entryHint">${api?t(`Le code arrive par e-mail, de « ${MARQUE} ». Regardez aussi dans le courrier indésirable.`,`The code arrives by email from “${MARQUE}”. Check your spam folder too.`):t("Code de démonstration · <strong>123456</strong>","Demo code · <strong>123456</strong>")}</div>
     <form data-action="verify"><label>${t("Code à 6 chiffres","6-digit code")}
     <span class="entryOtp"><input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" dir="ltr">
     <span aria-hidden="true">${"<i></i>".repeat(6)}</span></span></label><span class="codeClock"></span><button class="wide verifyManual" hidden>${t("Valider","Verify")}</button></form>

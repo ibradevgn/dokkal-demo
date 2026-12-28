@@ -82,7 +82,6 @@ main .quantity:not(.selected),main .pickActions .quantity:not(.selected) { backg
   .welcome .departments { grid-area:1/2; grid-template-columns:repeat(4,1fr); padding:6px; background:transparent; border:0 }
 }
 .pick { min-width:0 }
-.pick:has(.selected) .product { flex:1 0 100% }
 @media(max-width:759px) { .selection { grid-template-columns:minmax(0,1fr) } }
 .quick .cartLabel,.quick .cartAdded { padding:0; color:inherit; background:none; font-size:14px }
 .quick .cartAdded, .has-cart:has(+ .added) .cartLabel { display:none }
@@ -105,7 +104,7 @@ main .quantity:not(.selected),main .pickActions .quantity:not(.selected) { backg
 }
 main:not([data-page="driver"]) header small { background:var(--mist);color:var(--secondary) }
 main[data-page="shop"]:has(.welcome) header small { background:#ffffff1f;color:var(--accent) }
-/* Ordinateur : l'en-tête est clair, la pastille « Démo » à côté du logo Dokkal reste lisible (25/12/2026) */
+/* Ordinateur : l'en-tête est clair, la pastille « Démo » à côté du logo DEBZ reste lisible (25/12/2026) */
 @media(min-width:760px){ main[data-page="shop"]:has(.welcome) header small { background:var(--accent);color:var(--brand) } }
 main[data-page="shop"] .lookup input::placeholder { color:var(--secondary) }
 @media(max-width:759px) {
@@ -217,16 +216,6 @@ html:has(main.chatDock) {
 .formatPicker button:has(small) b { display:inline-block; padding:0 }
 .formatPicker button:has(b) small { display:inline; padding:0 3px }
 .formatPicker button:has(small) span { display:block }
-.adjustable.pick .pickActions:has(.selected) { width:auto; display:grid; justify-items:end }
-.adjustable.pick:has(.selected) .product { flex:1 1 0; }
-.adjustable.pick:has(.selected) .pickInfo { font-size:15px }
-.adjustable.pick:has(.selected) .photos { flex-basis:62px }
-.adjustable.pick:has(.selected) .quantity { gap:0 }
-.adjustable.pick:has(.selected) .quantity > span { min-width:18px;text-align:center }
-@media(max-width:374px) {
-  .adjustable.pick:has(.selected) .product { flex-basis:100% }
-  .adjustable.pick .pickActions:has(.selected) { display:flex;width:100% }
-}
 
 /* Le libellé partage la cible tactile du + jusqu’au premier ajout. */
 .quantity:not(.selected) button[data-action^="add:"] {
@@ -244,8 +233,8 @@ html:has(main.chatDock) {
 .grid .item .quantity:not(.selected) { position:static; margin-top:auto }
 .grid .item .product strong { padding-right:0 }
 @media(max-width:374px) {
-  .pick:not(:has(.selected)) .photos { flex-basis:62px }
-  .pick:not(:has(.selected)) .product { gap:7px }
+  .pick .photos { flex-basis:62px }
+  .pick .product { gap:7px }
   .pick .quantity:not(.selected) button[data-action^="add:"] { padding-inline:8px; gap:3px }
   .pick .quantity:not(.selected) button span { font-size:13px }
 }
@@ -369,16 +358,10 @@ main:has(.guineaPhone) {
 .catalogList .pick .photos { flex-basis:clamp(72px,22vw,96px); height:96px; padding:10px 6px }
 .catalogList .pick .product { gap:10px }
 .catalogList .pickActions { justify-items:end }
-.catalogList .pick:has(.selected) .product { flex-basis:100% }
-.catalogList .pick .pickActions:has(.selected) { display:flex; width:100% }
 @media(max-width:374px) {
   .catalogList .pick .product { gap:7px }
   .catalogList .pickInfo { font-size:16px }
 }
-.catalogList .pick:has(.selected) { position:relative }
-.catalogList .pick:has(.selected) .product { padding-right:44px }
-.catalogList .pick:has(.selected) .love { position:absolute; top:8px; right:8px }
-.catalogList .pick .pickActions:has(.selected) { justify-content:flex-end }
 
 /* Historique et suivi client */
 main:is([data-page="orders"],[data-page="order"]) header { height:60px }
@@ -547,18 +530,9 @@ main[data-page="products"] .lookup { margin-top:0 }
 
 /* Cœur des favoris (25/12/2026) : toujours en haut à droite de la carte, « Ajouter » toujours en bas,
    quelle que soit la hauteur de la carte (riz, pack de deux produits, huile…). */
-.pick:not(:has(.selected)) .pickActions { align-self:stretch; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-end; gap:6px }
+.pick .pickActions { align-self:stretch; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-end; gap:6px }
 /* Fiche produit : le cœur bien à l'intérieur du coin de la photo, plus collé au bord arrondi. */
 .detail .love { top:24px; right:24px }
-/* Produit déjà au panier : le cœur reste à la même hauteur que sur les autres cartes. */
-.adjustable.pick .pickActions:has(.selected) { align-self:stretch; align-content:space-between }
-/* Petit téléphone, produit au panier : le cœur reste en haut à droite (il passait en bas à gauche). */
-@media(max-width:374px) {
-  .adjustable.pick:has(.selected) { position:relative }
-  .adjustable.pick:has(.selected) .product { padding-right:40px }
-  .adjustable.pick:has(.selected) .love { position:absolute; top:8px; right:8px }
-  .adjustable.pick .pickActions:has(.selected) { justify-content:flex-end }
-}
 /* Textes coupés (25/12/2026) : la description d'un produit (« Blanc long grain · sac de 50 kg »)
    passe à la ligne au lieu de finir par « … » : le poids du sac reste toujours visible. */
 .pickInfo small,.item small { white-space:normal; overflow:visible; text-overflow:clip }
